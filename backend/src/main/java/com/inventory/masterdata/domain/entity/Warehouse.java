@@ -1,0 +1,110 @@
+package com.inventory.masterdata.domain.entity;
+
+import com.inventory.common.domain.entity.BaseEntity;
+import com.inventory.common.domain.entity.TenantAware;
+import jakarta.persistence.*;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.Where;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+@Entity
+@Table(name = "warehouses", indexes = {
+    @Index(name = "idx_warehouses_tenant_code", columnList = "tenant_id, code"),
+    @Index(name = "idx_warehouses_tenant_name", columnList = "tenant_id, name")
+})
+@SQLDelete(sql = "UPDATE warehouses SET deleted_at = NOW() WHERE id = ?")
+@Where(clause = "deleted_at IS NULL")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
+public class Warehouse extends BaseEntity implements TenantAware {
+
+    @Column(name = "tenant_id", nullable = false)
+    private String tenantId;
+
+    @Column(name = "code", nullable = false, length = 50)
+    private String code;
+
+    @Column(name = "name", nullable = false, length = 100)
+    private String name;
+
+    @Column(name = "description", length = 500)
+    private String description;
+
+    @Column(name = "address", length = 200)
+    private String address;
+
+    @Column(name = "city", length = 100)
+    private String city;
+
+    @Column(name = "state", length = 100)
+    private String state;
+
+    @Column(name = "country", length = 100)
+    private String country;
+
+    @Column(name = "postal_code", length = 20)
+    private String postalCode;
+
+    @Column(name = "contact_person", length = 100)
+    private String contactPerson;
+
+    @Column(name = "contact_phone", length = 50)
+    private String contactPhone;
+
+    @Column(name = "contact_email", length = 100)
+    private String contactEmail;
+
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive;
+
+    @Column(name = "warehouse_type", length = 50)
+    private String warehouseType;
+
+    @Column(name = "operating_hours", length = 200)
+    private String operatingHours;
+
+    @Column(name = "timezone", length = 50)
+    private String timezone;
+
+    @OneToMany(mappedBy = "warehouse", fetch = FetchType.LAZY)
+    private Set<Location> locations = new HashSet<>();
+
+    @Version
+    private Long version;
+
+    // Business methods
+    public boolean isActive() {
+        return Boolean.TRUE.equals(isActive);
+    }
+
+    public boolean hasLocations() {
+        return !locations.isEmpty();
+    }
+
+    public String getFullAddress() {
+        StringBuilder address = new StringBuilder();
+        if (this.address != null) address.append(this.address);
+        if (this.city != null) address.append(", ").append(this.city);
+        if (this.state != null) address.append(", ").append(this.state);
+        if (this.country != null) address.append(", ").append(this.country);
+        if (this.postalCode != null) address.append(" ").append(this.postalCode);
+        return address.toString();
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        super.onCreate();
+        if (isActive == null) {
+            isActive = true;
+        }
+    }
+}

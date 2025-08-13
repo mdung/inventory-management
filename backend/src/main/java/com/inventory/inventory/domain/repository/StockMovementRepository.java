@@ -1,0 +1,188 @@
+package com.inventory.inventory.domain.repository;
+
+import com.inventory.inventory.domain.entity.StockMovement;
+import com.inventory.inventory.domain.enums.MovementType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Repository interface for StockMovement entity.
+ * Provides data access methods for stock movements and movement history.
+ */
+@Repository
+public interface StockMovementRepository extends JpaRepository<StockMovement, UUID> {
+
+    /**
+     * Find movements by stock item ID.
+     */
+    List<StockMovement> findByStockItemIdAndTenantIdOrderByMovementDateDesc(
+            UUID stockItemId, String tenantId);
+
+    /**
+     * Find movements by product ID.
+     */
+    List<StockMovement> findByProductIdAndTenantIdOrderByMovementDateDesc(
+            UUID productId, String tenantId);
+
+    /**
+     * Find movements by warehouse ID.
+     */
+    List<StockMovement> findByWarehouseIdAndTenantIdOrderByMovementDateDesc(
+            UUID warehouseId, String tenantId);
+
+    /**
+     * Find movements by location ID.
+     */
+    List<StockMovement> findByLocationIdAndTenantIdOrderByMovementDateDesc(
+            UUID locationId, String tenantId);
+
+    /**
+     * Find movements by movement type.
+     */
+    List<StockMovement> findByMovementTypeAndTenantIdOrderByMovementDateDesc(
+            MovementType movementType, String tenantId);
+
+    /**
+     * Find movements by reference type and reference ID.
+     */
+    List<StockMovement> findByReferenceTypeAndReferenceIdAndTenantId(
+            String referenceType, UUID referenceId, String tenantId);
+
+    /**
+     * Find movements within a date range.
+     */
+    List<StockMovement> findByMovementDateBetweenAndTenantIdOrderByMovementDateDesc(
+            LocalDateTime startDate, LocalDateTime endDate, String tenantId);
+
+    /**
+     * Find movements by product, warehouse, and location within a date range.
+     */
+    @Query("SELECT sm FROM StockMovement sm " +
+           "WHERE sm.product.id = :productId " +
+           "AND sm.warehouse.id = :warehouseId " +
+           "AND sm.location.id = :locationId " +
+           "AND sm.tenantId = :tenantId " +
+           "AND sm.movementDate BETWEEN :startDate AND :endDate " +
+           "ORDER BY sm.movementDate DESC")
+    List<StockMovement> findByProductAndLocationInDateRange(
+            @Param("productId") UUID productId,
+            @Param("warehouseId") UUID warehouseId,
+            @Param("locationId") UUID locationId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find recent receipt movements for a stock item (used for costing calculations).
+     */
+    @Query("SELECT sm FROM StockMovement sm " +
+           "WHERE sm.stockItem.id = :stockItemId " +
+           "AND sm.movementType IN ('RECEIPT', 'RETURN_FROM_CUSTOMER', 'TRANSFER_IN') " +
+           "AND sm.tenantId = :tenantId " +
+           "ORDER BY sm.movementDate DESC")
+    List<StockMovement> findRecentReceiptsByStockItemId(
+            @Param("stockItemId") UUID stockItemId,
+            @Param("limit") int limit,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find receipt movements by product and location ordered by date (for FIFO costing).
+     */
+    @Query("SELECT sm FROM StockMovement sm " +
+           "WHERE sm.product.id = :productId " +
+           "AND sm.warehouse.id = :warehouseId " +
+           "AND sm.location.id = :locationId " +
+           "AND sm.movementType IN ('RECEIPT', 'RETURN_FROM_CUSTOMER', 'TRANSFER_IN') " +
+           "AND sm.tenantId = :tenantId " +
+           "ORDER BY sm.movementDate ASC")
+    List<StockMovement> findReceiptsByProductAndLocationOrderByDate(
+            @Param("productId") UUID productId,
+            @Param("warehouseId") UUID warehouseId,
+            @Param("locationId") UUID locationId,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find movements by multiple criteria with pagination.
+     */
+    @Query("SELECT sm FROM StockMovement sm " +
+           "WHERE (:productId IS NULL OR sm.product.id = :productId) " +
+           "AND (:warehouseId IS NULL OR sm.warehouse.id = :warehouseId) " +
+           "AND (:locationId IS NULL OR sm.location.id = :locationId) " +
+           "AND (:movementType IS NULL OR sm.movementType = :movementType) " +
+           "AND (:startDate IS NULL OR sm.movementDate >= :startDate) " +
+           "AND (:endDate IS NULL OR sm.movementDate <= :endDate) " +
+           "AND sm.tenantId = :tenantId " +
+           "ORDER BY sm.movementDate DESC")
+    Page<StockMovement> findMovementsByCriteria(
+            @Param("productId") UUID productId,
+            @Param("warehouseId") UUID warehouseId,
+            @Param("locationId") UUID locationId,
+            @Param("movementType") MovementType movementType,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            @Param("tenantId") String tenantId,
+            Pageable pageable
+    );
+
+    /**
+     * Count movements by type for a tenant.
+     */
+    long countByMovementTypeAndTenantId(MovementType movementType, String tenantId);
+
+    /**
+     * Count movements within a date range for a tenant.
+     */
+    long countByMovementDateBetweenAndTenantId(LocalDateTime startDate, LocalDateTime endDate, String tenantId);
+
+    /**
+     * Find movements with pagination for a specific tenant.
+     */
+    Page<StockMovement> findByTenantIdOrderByMovementDateDesc(String tenantId, Pageable pageable);
+
+    /**
+     * Find movements by user who created them.
+     */
+    List<StockMovement> findByCreatedByAndTenantIdOrderByMovementDateDesc(String createdBy, String tenantId);
+
+    /**
+     * Find movements with specific notes or reference information.
+     */
+    @Query("SELECT sm FROM StockMovement sm " +
+           "WHERE sm.tenantId = :tenantId " +
+           "AND (LOWER(sm.notes) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
+           "OR LOWER(sm.reference) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
+           "ORDER BY sm.movementDate DESC")
+    List<StockMovement> findBySearchTerm(
+            @Param("searchTerm") String searchTerm,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find stock movements by search criteria (alias for findMovementsByCriteria).
+     */
+    default Page<StockMovement> findBySearchCriteria(
+            UUID productId,
+            UUID warehouseId,
+            UUID locationId,
+            MovementType movementType,
+            LocalDateTime dateFrom,
+            LocalDateTime dateTo,
+            String referenceType,
+            UUID referenceId,
+            String tenantId,
+            Pageable pageable) {
+        return findMovementsByCriteria(
+                productId, warehouseId, locationId, movementType, dateFrom, dateTo, tenantId, pageable);
+    }
+}

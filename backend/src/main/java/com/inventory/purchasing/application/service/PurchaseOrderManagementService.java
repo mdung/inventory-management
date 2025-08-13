@@ -1,0 +1,387 @@
+package com.inventory.purchasing.application.service;
+
+import com.inventory.common.domain.exception.BusinessException;
+import com.inventory.common.domain.exception.ResourceNotFoundException;
+import com.inventory.purchasing.domain.entity.PurchaseOrder;
+import com.inventory.purchasing.domain.entity.PurchaseOrderLine;
+import com.inventory.purchasing.domain.repository.PurchaseOrderRepository;
+import com.inventory.purchasing.domain.repository.PurchaseOrderLineRepository;
+import com.inventory.purchasing.application.dto.*;
+import com.inventory.masterdata.domain.entity.Supplier;
+import com.inventory.masterdata.domain.entity.Product;
+import com.inventory.masterdata.domain.entity.Warehouse;
+import com.inventory.masterdata.domain.repository.SupplierRepository;
+import com.inventory.masterdata.domain.repository.ProductRepository;
+import com.inventory.masterdata.domain.repository.WarehouseRepository;
+import com.inventory.inventory.domain.service.InventoryPostingService;
+import com.inventory.inventory.domain.enums.MovementType;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class PurchaseOrderManagementService {
+
+    private final PurchaseOrderRepository purchaseOrderRepository;
+    private final PurchaseOrderLineRepository purchaseOrderLineRepository;
+    private final SupplierRepository supplierRepository;
+    private final ProductRepository productRepository;
+    private final WarehouseRepository warehouseRepository;
+    private final InventoryPostingService inventoryPostingService;
+
+    @Transactional(readOnly = true)
+    public Page<PurchaseOrderResponse> searchPurchaseOrders(PurchaseOrderSearchRequest searchRequest, Pageable pageable, String tenantId) {
+        log.debug("Searching purchase orders with criteria: {} for tenant: {}", searchRequest, tenantId);
+        
+        Page<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findBySearchCriteria(
+                searchRequest.getSupplierId(),
+                searchRequest.getStatus(),
+                searchRequest.getDateFrom(),
+                searchRequest.getDateTo(),
+                searchRequest.getOrderNumber(),
+                tenantId,
+                pageable
+        );
+        
+        return purchaseOrders.map(this::mapToPurchaseOrderResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public PurchaseOrderResponse getPurchaseOrderById(UUID purchaseOrderId, String tenantId) {
+        log.debug("Getting purchase order by ID: {} for tenant: {}", purchaseOrderId, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
+        
+        return mapToPurchaseOrderResponse(purchaseOrder);
+    }
+
+    @Transactional(readOnly = true)
+    public PurchaseOrderResponse getPurchaseOrderByOrderNumber(String orderNumber, String tenantId) {
+        log.debug("Getting purchase order by order number: {} for tenant: {}", orderNumber, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByOrderNumberAndTenantId(orderNumber, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with order number: " + orderNumber));
+        
+        return mapToPurchaseOrderResponse(purchaseOrder);
+    }
+
+    @Transactional
+    public PurchaseOrderResponse createPurchaseOrder(CreatePurchaseOrderRequest request, String tenantId) {
+        log.info("Creating new purchase order for supplier: {} for tenant: {}", request.getSupplierId(), tenantId);
+        
+        validateCreatePurchaseOrderRequest(request);
+        
+        // Check if order number already exists
+        if (purchaseOrderRepository.existsByOrderNumberAndTenantId(request.getOrderNumber(), tenantId)) {
+            throw new BusinessException("Purchase order with order number '" + request.getOrderNumber() + "' already exists");
+        }
+        
+        // Validate supplier exists
+        Supplier supplier = supplierRepository.findByIdAndTenantId(request.getSupplierId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with ID: " + request.getSupplierId()));
+        
+        // Validate warehouse exists
+        Warehouse warehouse = warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
+        
+        // Create purchase order
+        PurchaseOrder purchaseOrder = PurchaseOrder.builder()
+                .orderNumber(request.getOrderNumber())
+                .supplier(supplier)
+                .warehouse(warehouse)
+                .orderDate(request.getOrderDate())
+                .expectedDeliveryDate(request.getExpectedDeliveryDate())
+                .status("PENDING")
+                .notes(request.getNotes())
+                .tenantId(tenantId)
+                .build();
+        
+        PurchaseOrder savedPurchaseOrder = purchaseOrderRepository.save(purchaseOrder);
+        
+        // Create purchase order lines
+        List<PurchaseOrderLine> lines = request.getLines().stream()
+                .map(lineRequest -> createPurchaseOrderLine(lineRequest, savedPurchaseOrder, tenantId))
+                .collect(Collectors.toList());
+        
+        purchaseOrderLineRepository.saveAll(lines);
+        
+        // Update total amounts
+        savedPurchaseOrder.setTotalAmount(calculateTotalAmount(lines));
+        savedPurchaseOrder.setTotalQuantity(calculateTotalQuantity(lines));
+        
+        PurchaseOrder finalPurchaseOrder = purchaseOrderRepository.save(savedPurchaseOrder);
+        
+        log.info("Purchase order created successfully with ID: {}", finalPurchaseOrder.getId());
+        
+        return mapToPurchaseOrderResponse(finalPurchaseOrder);
+    }
+
+    @Transactional
+    public PurchaseOrderResponse updatePurchaseOrder(UUID purchaseOrderId, UpdatePurchaseOrderRequest request, String tenantId) {
+        log.info("Updating purchase order with ID: {} for tenant: {}", purchaseOrderId, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
+        
+        // Check if order can be updated
+        if (!canUpdatePurchaseOrder(purchaseOrder)) {
+            throw new BusinessException("Purchase order cannot be updated in current status: " + purchaseOrder.getStatus());
+        }
+        
+        validateUpdatePurchaseOrderRequest(request);
+        
+        // Update fields
+        purchaseOrder.setExpectedDeliveryDate(request.getExpectedDeliveryDate());
+        purchaseOrder.setNotes(request.getNotes());
+        
+        // Update lines if provided
+        if (request.getLines() != null && !request.getLines().isEmpty()) {
+            // Remove existing lines
+            purchaseOrderLineRepository.deleteByPurchaseOrderId(purchaseOrderId);
+            
+            // Create new lines
+            List<PurchaseOrderLine> lines = request.getLines().stream()
+                    .map(lineRequest -> createPurchaseOrderLine(lineRequest, purchaseOrder, tenantId))
+                    .collect(Collectors.toList());
+            
+            purchaseOrderLineRepository.saveAll(lines);
+            
+            // Update total amounts
+            purchaseOrder.setTotalAmount(calculateTotalAmount(lines));
+            purchaseOrder.setTotalQuantity(calculateTotalQuantity(lines));
+        }
+        
+        PurchaseOrder updatedPurchaseOrder = purchaseOrderRepository.save(purchaseOrder);
+        log.info("Purchase order updated successfully with ID: {}", updatedPurchaseOrder.getId());
+        
+        return mapToPurchaseOrderResponse(updatedPurchaseOrder);
+    }
+
+    @Transactional
+    public void deletePurchaseOrder(UUID purchaseOrderId, String tenantId) {
+        log.info("Deleting purchase order with ID: {} for tenant: {}", purchaseOrderId, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
+        
+        // Check if order can be deleted
+        if (!canDeletePurchaseOrder(purchaseOrder)) {
+            throw new BusinessException("Purchase order cannot be deleted in current status: " + purchaseOrder.getStatus());
+        }
+        
+        // Delete lines first
+        purchaseOrderLineRepository.deleteByPurchaseOrderId(purchaseOrderId);
+        
+        // Delete purchase order
+        purchaseOrderRepository.delete(purchaseOrder);
+        log.info("Purchase order deleted successfully with ID: {}", purchaseOrderId);
+    }
+
+    @Transactional
+    public void updatePurchaseOrderStatus(UUID purchaseOrderId, String status, String tenantId) {
+        log.info("Updating purchase order status to: {} for purchase order ID: {} and tenant: {}", status, purchaseOrderId, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
+        
+        // Validate status transition
+        if (!isValidStatusTransition(purchaseOrder.getStatus(), status)) {
+            throw new BusinessException("Invalid status transition from " + purchaseOrder.getStatus() + " to " + status);
+        }
+        
+        purchaseOrder.setStatus(status);
+        purchaseOrderRepository.save(purchaseOrder);
+        log.info("Purchase order status updated successfully to: {}", status);
+    }
+
+    @Transactional
+    public void receivePurchaseOrder(UUID purchaseOrderId, ReceivePurchaseOrderRequest request, String tenantId) {
+        log.info("Receiving purchase order with ID: {} for tenant: {}", purchaseOrderId, tenantId);
+        
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
+        
+        // Check if order can be received
+        if (!"APPROVED".equals(purchaseOrder.getStatus())) {
+            throw new BusinessException("Purchase order must be approved before receiving");
+        }
+        
+        // Process each received line
+        for (ReceiveLineRequest lineRequest : request.getLines()) {
+            PurchaseOrderLine line = purchaseOrderLineRepository.findByIdAndTenantId(lineRequest.getLineId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Purchase order line not found with ID: " + lineRequest.getLineId()));
+            
+            // Post inventory movement
+            inventoryPostingService.postMovement(
+                    line.getProduct().getId(),
+                    purchaseOrder.getWarehouse().getId(),
+                    lineRequest.getLocationId(),
+                    MovementType.RECEIPT,
+                    lineRequest.getQuantityReceived(),
+                    purchaseOrder.getOrderNumber(),
+                    "PURCHASE_ORDER",
+                    purchaseOrderId,
+                    lineRequest.getNotes(),
+                    tenantId
+            );
+            
+            // Update received quantity
+            line.setQuantityReceived(line.getQuantityReceived().add(lineRequest.getQuantityReceived()));
+        }
+        
+        // Update order status
+        if (isFullyReceived(purchaseOrder)) {
+            purchaseOrder.setStatus("RECEIVED");
+        } else {
+            purchaseOrder.setStatus("PARTIALLY_RECEIVED");
+        }
+        
+        purchaseOrderRepository.save(purchaseOrder);
+        log.info("Purchase order received successfully with ID: {}", purchaseOrderId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PurchaseOrderResponse> getPurchaseOrdersBySupplier(UUID supplierId, String tenantId) {
+        log.debug("Getting purchase orders for supplier: {} and tenant: {}", supplierId, tenantId);
+        
+        List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findBySupplierIdAndTenantId(supplierId, tenantId);
+        return purchaseOrders.stream()
+                .map(this::mapToPurchaseOrderResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PurchaseOrderResponse> getPurchaseOrdersByStatus(String status, String tenantId) {
+        log.debug("Getting purchase orders with status: {} for tenant: {}", status, tenantId);
+        
+        List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findByStatusAndTenantId(status, tenantId);
+        return purchaseOrders.stream()
+                .map(this::mapToPurchaseOrderResponse)
+                .collect(Collectors.toList());
+    }
+
+    private PurchaseOrderLine createPurchaseOrderLine(CreatePurchaseOrderLineRequest lineRequest, PurchaseOrder purchaseOrder, String tenantId) {
+        // Validate product exists
+        Product product = productRepository.findByIdAndTenantId(lineRequest.getProductId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + lineRequest.getProductId()));
+        
+        return PurchaseOrderLine.builder()
+                .purchaseOrder(purchaseOrder)
+                .product(product)
+                .quantity(lineRequest.getQuantity())
+                .unitPrice(lineRequest.getUnitPrice())
+                .notes(lineRequest.getNotes())
+                .tenantId(tenantId)
+                .build();
+    }
+
+    private BigDecimal calculateTotalAmount(List<PurchaseOrderLine> lines) {
+        return lines.stream()
+                .map(line -> line.getUnitPrice().multiply(line.getQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal calculateTotalQuantity(List<PurchaseOrderLine> lines) {
+        return lines.stream()
+                .map(PurchaseOrderLine::getQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean canUpdatePurchaseOrder(PurchaseOrder purchaseOrder) {
+        return "PENDING".equals(purchaseOrder.getStatus()) || "APPROVED".equals(purchaseOrder.getStatus());
+    }
+
+    private boolean canDeletePurchaseOrder(PurchaseOrder purchaseOrder) {
+        return "PENDING".equals(purchaseOrder.getStatus());
+    }
+
+    private boolean isValidStatusTransition(String currentStatus, String newStatus) {
+        // Define valid status transitions
+        if ("PENDING".equals(currentStatus)) {
+            return "APPROVED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("APPROVED".equals(currentStatus)) {
+            return "PARTIALLY_RECEIVED".equals(newStatus) || "RECEIVED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("PARTIALLY_RECEIVED".equals(currentStatus)) {
+            return "RECEIVED".equals(newStatus);
+        }
+        return false;
+    }
+
+    private boolean isFullyReceived(PurchaseOrder purchaseOrder) {
+        List<PurchaseOrderLine> lines = purchaseOrderLineRepository.findByPurchaseOrderId(purchaseOrder.getId());
+        return lines.stream().allMatch(line -> 
+                line.getQuantityReceived().compareTo(line.getQuantity()) >= 0);
+    }
+
+    private void validateCreatePurchaseOrderRequest(CreatePurchaseOrderRequest request) {
+        if (request.getOrderNumber() == null || request.getOrderNumber().trim().isEmpty()) {
+            throw new BusinessException("Order number is required");
+        }
+        if (request.getSupplierId() == null) {
+            throw new BusinessException("Supplier ID is required");
+        }
+        if (request.getWarehouseId() == null) {
+            throw new BusinessException("Warehouse ID is required");
+        }
+        if (request.getLines() == null || request.getLines().isEmpty()) {
+            throw new BusinessException("At least one line item is required");
+        }
+    }
+
+    private void validateUpdatePurchaseOrderRequest(UpdatePurchaseOrderRequest request) {
+        if (request.getLines() != null && request.getLines().isEmpty()) {
+            throw new BusinessException("Lines cannot be empty");
+        }
+    }
+
+    private PurchaseOrderResponse mapToPurchaseOrderResponse(PurchaseOrder purchaseOrder) {
+        List<PurchaseOrderLineResponse> lines = purchaseOrderLineRepository.findByPurchaseOrderId(purchaseOrder.getId())
+                .stream()
+                .map(this::mapToPurchaseOrderLineResponse)
+                .collect(Collectors.toList());
+        
+        return PurchaseOrderResponse.builder()
+                .id(purchaseOrder.getId())
+                .orderNumber(purchaseOrder.getOrderNumber())
+                .supplierId(purchaseOrder.getSupplier().getId())
+                .supplierName(purchaseOrder.getSupplier().getName())
+                .warehouseId(purchaseOrder.getWarehouse().getId())
+                .warehouseName(purchaseOrder.getWarehouse().getName())
+                .orderDate(purchaseOrder.getOrderDate())
+                .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate())
+                .status(purchaseOrder.getStatus())
+                .totalAmount(purchaseOrder.getTotalAmount())
+                .totalQuantity(purchaseOrder.getTotalQuantity())
+                .notes(purchaseOrder.getNotes())
+                .lines(lines)
+                .createdAt(purchaseOrder.getCreatedAt())
+                .updatedAt(purchaseOrder.getUpdatedAt())
+                .build();
+    }
+
+    private PurchaseOrderLineResponse mapToPurchaseOrderLineResponse(PurchaseOrderLine line) {
+        return PurchaseOrderLineResponse.builder()
+                .id(line.getId())
+                .productId(line.getProduct().getId())
+                .productName(line.getProduct().getName())
+                .productSku(line.getProduct().getSku())
+                .quantity(line.getQuantity())
+                .quantityReceived(line.getQuantityReceived())
+                .unitPrice(line.getUnitPrice())
+                .totalPrice(line.getUnitPrice().multiply(line.getQuantity()))
+                .notes(line.getNotes())
+                .build();
+    }
+}
