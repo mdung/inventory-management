@@ -1,10 +1,7 @@
 package com.inventory.masterdata.application.dto;
 
-import com.inventory.inventory.domain.enums.CostingMethod;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -12,10 +9,7 @@ import java.util.UUID;
 
 @Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class ProductResponse {
-
     private UUID id;
     private String sku;
     private String name;
@@ -25,7 +19,7 @@ public class ProductResponse {
     private UUID categoryId;
     private String categoryName;
     private String unitOfMeasure;
-    private CostingMethod costingMethod;
+    private String costingMethod;
     private BigDecimal standardCost;
     private BigDecimal listPrice;
     private BigDecimal minOrderQuantity;

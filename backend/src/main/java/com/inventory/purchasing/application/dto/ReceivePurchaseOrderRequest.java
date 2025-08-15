@@ -1,21 +1,19 @@
 package com.inventory.purchasing.application.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
+import java.util.UUID;
 
 @Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class ReceivePurchaseOrderRequest {
-
-    @NotEmpty(message = "At least one line must be received")
-    @Valid
     private List<ReceiveLineRequest> lines;
+    
+    @Data
+    public static class ReceiveLineRequest {
+        private UUID lineId;
+        private UUID locationId;
+        private java.math.BigDecimal quantityReceived;
+        private String notes;
+    }
 }

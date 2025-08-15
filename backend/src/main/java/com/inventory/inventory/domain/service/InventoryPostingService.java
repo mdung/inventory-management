@@ -1,14 +1,14 @@
 package com.inventory.inventory.domain.service;
 
+import com.inventory.common.domain.event.EventPublisher;
 import com.inventory.common.domain.exception.BusinessException;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockMovement;
-import com.inventory.inventory.domain.enums.MovementType;
-import com.inventory.inventory.domain.enums.StockStatus;
 import com.inventory.inventory.domain.repository.StockItemRepository;
 import com.inventory.inventory.domain.repository.StockMovementRepository;
 import com.inventory.masterdata.domain.entity.Product;
 import com.inventory.masterdata.domain.entity.Warehouse;
+import com.inventory.masterdata.domain.entity.Location;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,6 +32,7 @@ public class InventoryPostingService {
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
     private final CostingService costingService;
+    private final EventPublisher eventPublisher;
 
     /**
      * Posts a stock movement and updates stock levels atomically.
@@ -42,7 +43,7 @@ public class InventoryPostingService {
             UUID productId,
             UUID warehouseId,
             UUID locationId,
-            MovementType movementType,
+            StockMovement.MovementType movementType,
             BigDecimal quantity,
             String reference,
             String referenceType,
@@ -60,7 +61,7 @@ public class InventoryPostingService {
         StockItem stockItem = findOrCreateStockItemWithLock(productId, warehouseId, locationId, tenantId);
 
         // Calculate new quantities
-        BigDecimal oldQuantity = stockItem.getQuantityOnHand();
+        BigDecimal oldQuantity = stockItem.getQuantity();
         BigDecimal newQuantity = calculateNewQuantity(oldQuantity, quantity, movementType);
 
         // Validate negative stock policy
@@ -133,18 +134,18 @@ public class InventoryPostingService {
 
         StockItem stockItem = findOrCreateStockItemWithLock(productId, warehouseId, locationId, tenantId);
         
-        BigDecimal oldQuantity = stockItem.getQuantityOnHand();
+        BigDecimal oldQuantity = stockItem.getQuantity();
         BigDecimal newQuantity = oldQuantity.add(adjustmentQuantity);
 
         if (newQuantity.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("Stock adjustment would result in negative quantity");
         }
 
-        updateStockItem(stockItem, newQuantity, MovementType.ADJUSTMENT);
+        updateStockItem(stockItem, newQuantity, StockMovement.MovementType.STOCK_ADJUSTMENT_IN);
         
         // Create adjustment movement record
         StockMovement movement = createStockMovement(
-                stockItem, MovementType.ADJUSTMENT, adjustmentQuantity, oldQuantity, newQuantity,
+                stockItem, StockMovement.MovementType.STOCK_ADJUSTMENT_IN, adjustmentQuantity, oldQuantity, newQuantity,
                 "ADJUSTMENT", "ADJUSTMENT", null, reason, tenantId
         );
 
@@ -173,13 +174,13 @@ public class InventoryPostingService {
 
         StockItem stockItem = findOrCreateStockItemWithLock(productId, warehouseId, locationId, tenantId);
         
-        if (stockItem.getQuantityAvailable().compareTo(quantity) < 0) {
+        if (stockItem.getAvailableQuantity().compareTo(quantity) < 0) {
             throw new BusinessException("Insufficient available stock for reservation");
         }
 
         // Update reserved quantity
-        BigDecimal newReservedQuantity = stockItem.getQuantityReserved().add(quantity);
-        stockItem.setQuantityReserved(newReservedQuantity);
+        BigDecimal newReservedQuantity = stockItem.getReservedQuantity().add(quantity);
+        stockItem.setReservedQuantity(newReservedQuantity);
 
         stockItemRepository.save(stockItem);
 
@@ -204,12 +205,12 @@ public class InventoryPostingService {
 
         StockItem stockItem = findOrCreateStockItemWithLock(productId, warehouseId, locationId, tenantId);
         
-        BigDecimal newReservedQuantity = stockItem.getQuantityReserved().subtract(quantity);
+        BigDecimal newReservedQuantity = stockItem.getReservedQuantity().subtract(quantity);
         if (newReservedQuantity.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("Cannot release more than reserved quantity");
         }
 
-        stockItem.setQuantityReserved(newReservedQuantity);
+        stockItem.setReservedQuantity(newReservedQuantity);
         stockItemRepository.save(stockItem);
 
         log.info("Reservation released: {} for {} (reservation: {})", quantity, reservationType, reservationId);
@@ -222,7 +223,7 @@ public class InventoryPostingService {
             UUID warehouseId,
             UUID locationId,
             BigDecimal quantity,
-            MovementType movementType
+            StockMovement.MovementType movementType
     ) {
         if (productId == null || warehouseId == null || locationId == null) {
             throw new BusinessException("Product, warehouse, and location IDs are required");
@@ -251,17 +252,26 @@ public class InventoryPostingService {
         }
 
         // Create new stock item if it doesn't exist
+        Product product = new Product();
+        product.setId(productId);
+        
+        Warehouse warehouse = new Warehouse();
+        warehouse.setId(warehouseId);
+        
+        Location location = new Location();
+        location.setId(locationId);
+        
         StockItem newItem = StockItem.builder()
-                .productId(productId)
-                .warehouseId(warehouseId)
-                .locationId(locationId)
+                .product(product)
+                .warehouse(warehouse)
+                .location(location)
                 .tenantId(tenantId)
-                .quantityOnHand(BigDecimal.ZERO)
-                .quantityReserved(BigDecimal.ZERO)
-                .quantityAvailable(BigDecimal.ZERO)
-                .averageCost(BigDecimal.ZERO)
-                .lastMovementAt(LocalDateTime.now())
-                .status(StockStatus.ACTIVE)
+                .quantity(BigDecimal.ZERO)
+                .reservedQuantity(BigDecimal.ZERO)
+                .availableQuantity(BigDecimal.ZERO)
+                .unitCost(BigDecimal.ZERO)
+                .lastMovementDate(LocalDateTime.now().toLocalDate())
+                .isActive(true)
                 .build();
 
         return newItem;
@@ -270,20 +280,19 @@ public class InventoryPostingService {
     private BigDecimal calculateNewQuantity(
             BigDecimal currentQuantity,
             BigDecimal movementQuantity,
-            MovementType movementType
+            StockMovement.MovementType movementType
     ) {
-        return switch (movementType) {
-            case RECEIPT, RETURN_FROM_CUSTOMER, TRANSFER_IN, ADJUSTMENT_POSITIVE ->
-                    currentQuantity.add(movementQuantity);
-            case ISSUE, TRANSFER_OUT, RETURN_TO_SUPPLIER, ADJUSTMENT_NEGATIVE ->
-                    currentQuantity.subtract(movementQuantity);
-            default -> currentQuantity;
-        };
+        if (movementType.isInbound()) {
+            return currentQuantity.add(movementQuantity);
+        } else if (movementType.isOutbound()) {
+            return currentQuantity.subtract(movementQuantity);
+        }
+        return currentQuantity;
     }
 
-    private void validateNegativeStock(BigDecimal newQuantity, Product product, MovementType movementType) {
+    private void validateNegativeStock(BigDecimal newQuantity, Product product, StockMovement.MovementType movementType) {
         if (newQuantity.compareTo(BigDecimal.ZERO) < 0) {
-            if (product.isAllowNegativeStock()) {
+            if (product.getTrackLots() != null && product.getTrackLots()) {
                 log.warn("Negative stock allowed for product: {} (quantity: {})", product.getSku(), newQuantity);
             } else {
                 throw new BusinessException("Negative stock not allowed for product: " + product.getSku());
@@ -291,13 +300,13 @@ public class InventoryPostingService {
         }
     }
 
-    private void updateStockItem(StockItem stockItem, BigDecimal newQuantity, MovementType movementType) {
-        stockItem.setQuantityOnHand(newQuantity);
-        stockItem.setQuantityAvailable(newQuantity.subtract(stockItem.getQuantityReserved()));
-        stockItem.setLastMovementAt(LocalDateTime.now());
+    private void updateStockItem(StockItem stockItem, BigDecimal newQuantity, StockMovement.MovementType movementType) {
+        stockItem.setQuantity(newQuantity);
+        stockItem.setAvailableQuantity(newQuantity.subtract(stockItem.getReservedQuantity()));
+        stockItem.setLastMovementDate(LocalDateTime.now().toLocalDate());
 
         // Update average cost for receipt movements
-        if (movementType == MovementType.RECEIPT) {
+        if (movementType.isInbound()) {
             // This will be handled by the CostingService
             costingService.updateAverageCost(stockItem);
         }
@@ -305,7 +314,7 @@ public class InventoryPostingService {
 
     private StockMovement createStockMovement(
             StockItem stockItem,
-            MovementType movementType,
+            StockMovement.MovementType movementType,
             BigDecimal quantity,
             BigDecimal oldQuantity,
             BigDecimal newQuantity,
@@ -315,21 +324,28 @@ public class InventoryPostingService {
             String notes,
             String tenantId
     ) {
+        Product product = new Product();
+        product.setId(stockItem.getProduct().getId());
+        
+        Warehouse warehouse = new Warehouse();
+        warehouse.setId(stockItem.getWarehouse().getId());
+        
+        Location location = new Location();
+        location.setId(stockItem.getLocation().getId());
+        
         return StockMovement.builder()
-                .stockItemId(stockItem.getId())
-                .productId(stockItem.getProductId())
-                .warehouseId(stockItem.getWarehouseId())
-                .locationId(stockItem.getLocationId())
+                .product(product)
+                .warehouse(warehouse)
+                .toLocation(location)
                 .movementType(movementType)
                 .quantity(quantity)
-                .quantityBefore(oldQuantity)
-                .quantityAfter(newQuantity)
-                .reference(reference)
+                .movementDate(LocalDateTime.now())
                 .referenceType(referenceType)
                 .referenceId(referenceId)
                 .notes(notes)
                 .tenantId(tenantId)
-                .movementDate(LocalDateTime.now())
+                .isPosted(true)
+                .postedAt(LocalDateTime.now())
                 .build();
     }
 
@@ -338,7 +354,7 @@ public class InventoryPostingService {
             UUID productId,
             UUID warehouseId,
             UUID locationId,
-            MovementType movementType,
+            StockMovement.MovementType movementType,
             BigDecimal quantity,
             String reference,
             String referenceType,
