@@ -34,7 +34,13 @@
     "i18next": "^23.7.6",
     "recharts": "^2.8.0",
     "date-fns": "^2.30.0",
-    "react-hot-toast": "^2.4.1"
+    "react-hot-toast": "^2.4.1",
+    "socket.io-client": "^4.7.4",
+    "react-print": "^2.2.2",
+    "react-to-print": "^2.14.15",
+    "xlsx": "^0.18.5",
+    "jspdf": "^2.5.1",
+    "file-saver": "^2.0.5"
   },
   "devDependencies": {
     "@types/react": "^18.2.37",

@@ -13,7 +13,7 @@ import java.util.UUID;
 @Builder
 public class PurchaseOrderResponse {
     private UUID id;
-    private String orderNumber;
+    private String poNumber;
     private UUID supplierId;
     private String supplierName;
     private UUID warehouseId;

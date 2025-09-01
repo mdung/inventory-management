@@ -3,6 +3,7 @@ package com.inventory.purchasing.domain.entity;
 import com.inventory.common.domain.entity.BaseEntity;
 import com.inventory.common.domain.entity.TenantAware;
 import com.inventory.masterdata.domain.entity.Supplier;
+import com.inventory.masterdata.domain.entity.Warehouse;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -58,6 +59,10 @@ public class PurchaseOrder extends BaseEntity implements TenantAware {
     @Column(name = "delivery_warehouse_id")
     private UUID deliveryWarehouseId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "delivery_warehouse_id", insertable = false, updatable = false)
+    private Warehouse deliveryWarehouse;
+
     @Column(name = "subtotal", precision = 15, scale = 2)
     private BigDecimal subtotal;
 
@@ -72,6 +77,9 @@ public class PurchaseOrder extends BaseEntity implements TenantAware {
 
     @Column(name = "total_amount", precision = 15, scale = 2)
     private BigDecimal totalAmount;
+
+    @Column(name = "total_quantity", precision = 15, scale = 3)
+    private BigDecimal totalQuantity;
 
     @Column(name = "currency", length = 3, nullable = false)
     private String currency;
@@ -90,6 +98,15 @@ public class PurchaseOrder extends BaseEntity implements TenantAware {
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
+
+    // Business methods
+    public String getOrderNumber() {
+        return poNumber;
+    }
+
+    public Warehouse getWarehouse() {
+        return deliveryWarehouse;
+    }
 
     @OneToMany(mappedBy = "purchaseOrder", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<PurchaseOrderLine> lines = new HashSet<>();

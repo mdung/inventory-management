@@ -8,8 +8,8 @@ spring:
   # Database Configuration
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:inventory_system}
-    username: ${POSTGRES_USER:inventory_user}
-    password: ${POSTGRES_PASSWORD:inventory_pass}
+    username: ${POSTGRES_USER:hms_user}
+    password: ${POSTGRES_PASSWORD:hms_password}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -21,7 +21,7 @@ spring:
   # JPA Configuration
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: validate  # Keep as validate to ensure schema matches entities
       naming:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     properties:
@@ -34,6 +34,9 @@ spring:
         order_inserts: true
         order_updates: true
         batch_versioned_data: true
+        # Disable schema generation since we're using Flyway
+        hbm2ddl:
+          auto: none
     open-in-view: false
   
   # Flyway Migration
@@ -41,8 +44,17 @@ spring:
     enabled: true
     baseline-on-migrate: true
     validate-on-migrate: true
+    validate-migration-naming: true
+    baseline-version: '1.0.0'  # Matches our initial migration version
     locations: classpath:db/migration
     table: flyway_schema_history
+    baseline-description: 'Initial database version'
+    # Clean disabled in production for safety
+    clean-disabled: ${FLYWAY_CLEAN_DISABLED:true}
+    # Encoding for SQL files
+    encoding: UTF-8
+    # Allow migration out of order (be careful with this in production)
+    out-of-order: false
   
   # Redis Configuration
   data:
@@ -132,9 +144,9 @@ management:
     health:
       show-details: when-authorized
       show-components: always
-  metrics:
-    export:
-      prometheus:
+  prometheus:
+    metrics:
+      export:
         enabled: true
 
 # OpenAPI Configuration

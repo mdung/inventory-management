@@ -5,7 +5,7 @@ import com.inventory.common.domain.exception.ResourceNotFoundException;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockMovement;
 import com.inventory.inventory.domain.entity.StockReservation;
-import com.inventory.inventory.domain.enums.MovementType;
+import com.inventory.inventory.domain.entity.StockMovement.MovementType;
 import com.inventory.inventory.domain.enums.StockStatus;
 import com.inventory.inventory.domain.repository.StockItemRepository;
 import com.inventory.inventory.domain.repository.StockMovementRepository;
@@ -135,7 +135,7 @@ public class InventoryManagementService {
         
         // Determine movement type based on quantity
         MovementType movementType = request.getQuantity().compareTo(BigDecimal.ZERO) > 0 ? 
-                MovementType.ADJUSTMENT_POSITIVE : MovementType.ADJUSTMENT_NEGATIVE;
+                MovementType.STOCK_ADJUSTMENT_IN : MovementType.STOCK_ADJUSTMENT_OUT;
         
         // Post the adjustment
         StockMovement movement = inventoryPostingService.postMovement(
@@ -201,7 +201,7 @@ public class InventoryManagementService {
                 searchRequest.getProductId(),
                 searchRequest.getWarehouseId(),
                 searchRequest.getLocationId(),
-                searchRequest.getMovementType(),
+                searchRequest.getMovementType() != null ? com.inventory.inventory.domain.enums.MovementType.valueOf(searchRequest.getMovementType()) : null,
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
                 searchRequest.getReferenceType(),
@@ -218,7 +218,7 @@ public class InventoryManagementService {
         log.debug("Getting inventory summary for tenant: {}", tenantId);
         
         long totalProducts = stockItemRepository.countByTenantId(tenantId);
-        long activeProducts = stockItemRepository.countByStatusAndTenantId(StockStatus.ACTIVE, tenantId);
+        long activeProducts = stockItemRepository.countByStatusAndTenantId("ACTIVE", tenantId);
         long lowStockProducts = stockItemRepository.countLowStockProducts(tenantId);
         
         BigDecimal totalValue = stockItemRepository.calculateTotalInventoryValue(tenantId);
@@ -264,18 +264,18 @@ public class InventoryManagementService {
     private StockItemResponse mapToStockItemResponse(StockItem stockItem) {
         return StockItemResponse.builder()
                 .id(stockItem.getId())
-                .productId(stockItem.getProductId())
+                .productId(stockItem.getProduct().getId())
                 .productName(stockItem.getProduct() != null ? stockItem.getProduct().getName() : null)
                 .productSku(stockItem.getProduct() != null ? stockItem.getProduct().getSku() : null)
-                .warehouseId(stockItem.getWarehouseId())
+                .warehouseId(stockItem.getWarehouse().getId())
                 .warehouseName(stockItem.getWarehouse() != null ? stockItem.getWarehouse().getName() : null)
-                .locationId(stockItem.getLocationId())
+                .locationId(stockItem.getLocation() != null ? stockItem.getLocation().getId() : null)
                 .locationName(stockItem.getLocation() != null ? stockItem.getLocation().getName() : null)
                 .quantityOnHand(stockItem.getQuantityOnHand())
                 .quantityReserved(stockItem.getQuantityReserved())
                 .availableQuantity(stockItem.getAvailableQuantity())
                 .status(stockItem.getStatus())
-                .lastMovementDate(stockItem.getLastMovementDate())
+                .lastMovementDate(stockItem.getLastMovementDate() != null ? stockItem.getLastMovementDate().atStartOfDay() : null)
                 .createdAt(stockItem.getCreatedAt())
                 .updatedAt(stockItem.getUpdatedAt())
                 .build();
@@ -287,7 +287,7 @@ public class InventoryManagementService {
                 .productId(movement.getProductId())
                 .warehouseId(movement.getWarehouseId())
                 .locationId(movement.getLocationId())
-                .movementType(movement.getMovementType())
+                .movementType(com.inventory.inventory.domain.enums.MovementType.valueOf(movement.getMovementType().name()))
                 .quantity(movement.getQuantity())
                 .quantityBefore(movement.getQuantityBefore())
                 .quantityAfter(movement.getQuantityAfter())
@@ -307,11 +307,11 @@ public class InventoryManagementService {
                 .warehouseId(reservation.getWarehouse().getId())
                 .locationId(reservation.getLocation().getId())
                 .quantity(reservation.getQuantity())
-                .reservationType(reservation.getReservationType())
+                .reservationType(com.inventory.inventory.domain.enums.ReservationType.valueOf(reservation.getReservationType()))
                 .referenceId(reservation.getReferenceId())
                 .referenceType(reservation.getReferenceType())
                 .expiryDate(reservation.getExpiryDate())
-                .status(reservation.getStatus())
+                .status(com.inventory.inventory.domain.enums.ReservationStatus.valueOf(reservation.getStatus().name()))
                 .notes(reservation.getNotes())
                 .createdAt(reservation.getCreatedAt())
                 .build();

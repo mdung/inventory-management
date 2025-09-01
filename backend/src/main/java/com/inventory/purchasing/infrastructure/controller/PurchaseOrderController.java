@@ -54,16 +54,16 @@ public class PurchaseOrderController {
         return ResponseEntity.ok(ApiResponse.success(purchaseOrder, "Purchase order retrieved successfully"));
     }
 
-    @GetMapping("/order-number/{orderNumber}")
+    @GetMapping("/po-number/{poNumber}")
     @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
-    public ResponseEntity<ApiResponse<PurchaseOrderResponse>> getPurchaseOrderByOrderNumber(
-            @PathVariable String orderNumber,
+    public ResponseEntity<ApiResponse<PurchaseOrderResponse>> getPurchaseOrderByPoNumber(
+            @PathVariable String poNumber,
             HttpServletRequest request) {
         
         String tenantId = (String) request.getAttribute("tenantId");
-        log.debug("Getting purchase order by order number: {} for tenant: {}", orderNumber, tenantId);
+        log.debug("Getting purchase order by PO number: {} for tenant: {}", poNumber, tenantId);
         
-        PurchaseOrderResponse purchaseOrder = purchaseOrderManagementService.getPurchaseOrderByOrderNumber(orderNumber, tenantId);
+        PurchaseOrderResponse purchaseOrder = purchaseOrderManagementService.getPurchaseOrderByPoNumber(poNumber, tenantId);
         
         return ResponseEntity.ok(ApiResponse.success(purchaseOrder, "Purchase order retrieved successfully"));
     }

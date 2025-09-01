@@ -6,8 +6,7 @@
 -- PRODUCT CATEGORIES & BRANDS
 -- =============================================================================
 
--- Product categories for organizing products
-CREATE TABLE product_categories (
+CREATE TABLE IF NOT EXISTS product_categories (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
@@ -25,8 +24,7 @@ CREATE TABLE product_categories (
     UNIQUE(tenant_id, code)
 );
 
--- Product brands
-CREATE TABLE product_brands (
+CREATE TABLE IF NOT EXISTS product_brands (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
@@ -46,8 +44,7 @@ CREATE TABLE product_brands (
 -- PRODUCTS & SKUs
 -- =============================================================================
 
--- Products table
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     sku VARCHAR(100) NOT NULL,
@@ -80,8 +77,7 @@ CREATE TABLE products (
     UNIQUE(tenant_id, sku)
 );
 
--- Product variants (optional for v2)
-CREATE TABLE product_variants (
+CREATE TABLE IF NOT EXISTS product_variants (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     variant_sku VARCHAR(100) NOT NULL,
@@ -104,8 +100,7 @@ CREATE TABLE product_variants (
 -- WAREHOUSES & LOCATIONS
 -- =============================================================================
 
--- Warehouses table
-CREATE TABLE warehouses (
+CREATE TABLE IF NOT EXISTS warehouses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -124,8 +119,7 @@ CREATE TABLE warehouses (
     UNIQUE(tenant_id, code)
 );
 
--- Warehouse locations (hierarchical: Aisle → Rack → Bin)
-CREATE TABLE warehouse_locations (
+CREATE TABLE IF NOT EXISTS warehouse_locations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     warehouse_id UUID NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -149,8 +143,7 @@ CREATE TABLE warehouse_locations (
 -- SUPPLIERS & CUSTOMERS
 -- =============================================================================
 
--- Suppliers table
-CREATE TABLE suppliers (
+CREATE TABLE IF NOT EXISTS suppliers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -173,8 +166,7 @@ CREATE TABLE suppliers (
     UNIQUE(tenant_id, code)
 );
 
--- Customers table
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -201,8 +193,7 @@ CREATE TABLE customers (
 -- PRICE LISTS
 -- =============================================================================
 
--- Price list types (BUY/SELL)
-CREATE TABLE price_lists (
+CREATE TABLE IF NOT EXISTS price_lists (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -222,8 +213,7 @@ CREATE TABLE price_lists (
     UNIQUE(tenant_id, code)
 );
 
--- Product prices within price lists
-CREATE TABLE product_prices (
+CREATE TABLE IF NOT EXISTS product_prices (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     price_list_id UUID NOT NULL REFERENCES price_lists(id) ON DELETE CASCADE,
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -246,98 +236,207 @@ CREATE TABLE product_prices (
 -- INDEXES
 -- =============================================================================
 
--- Product indexes
-CREATE INDEX idx_products_tenant_id ON products(tenant_id);
-CREATE INDEX idx_products_sku ON products(sku);
-CREATE INDEX idx_products_category_id ON products(category_id);
-CREATE INDEX idx_products_brand_id ON products(brand_id);
-CREATE INDEX idx_products_barcode ON products(barcode);
-CREATE INDEX idx_products_status ON products(status);
-CREATE INDEX idx_products_sku_tenant ON products(tenant_id, sku);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_tenant_id') THEN
+        CREATE INDEX idx_products_tenant_id ON products(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_sku') THEN
+        CREATE INDEX idx_products_sku ON products(sku);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_category_id') THEN
+        CREATE INDEX idx_products_category_id ON products(category_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_brand_id') THEN
+        CREATE INDEX idx_products_brand_id ON products(brand_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_barcode') THEN
+        CREATE INDEX idx_products_barcode ON products(barcode);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_status') THEN
+        CREATE INDEX idx_products_status ON products(status);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_products_sku_tenant') THEN
+        CREATE INDEX idx_products_sku_tenant ON products(tenant_id, sku);
+    END IF;
+END $$;
 
--- Product variant indexes
-CREATE INDEX idx_product_variants_product_id ON product_variants(product_id);
-CREATE INDEX idx_product_variants_variant_sku ON product_variants(variant_sku);
-CREATE INDEX idx_product_variants_barcode ON product_variants(barcode);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_variants_product_id') THEN
+        CREATE INDEX idx_product_variants_product_id ON product_variants(product_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_variants_variant_sku') THEN
+        CREATE INDEX idx_product_variants_variant_sku ON product_variants(variant_sku);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_variants_barcode') THEN
+        CREATE INDEX idx_product_variants_barcode ON product_variants(barcode);
+    END IF;
+END $$;
 
--- Category indexes
-CREATE INDEX idx_product_categories_tenant_id ON product_categories(tenant_id);
-CREATE INDEX idx_product_categories_parent_id ON product_categories(parent_id);
-CREATE INDEX idx_product_categories_code ON product_categories(code);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_categories_tenant_id') THEN
+        CREATE INDEX idx_product_categories_tenant_id ON product_categories(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_categories_parent_id') THEN
+        CREATE INDEX idx_product_categories_parent_id ON product_categories(parent_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_categories_code') THEN
+        CREATE INDEX idx_product_categories_code ON product_categories(code);
+    END IF;
+END $$;
 
--- Brand indexes
-CREATE INDEX idx_product_brands_tenant_id ON product_brands(tenant_id);
-CREATE INDEX idx_product_brands_name ON product_brands(name);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_brands_tenant_id') THEN
+        CREATE INDEX idx_product_brands_tenant_id ON product_brands(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_brands_name') THEN
+        CREATE INDEX idx_product_brands_name ON product_brands(name);
+    END IF;
+END $$;
 
--- Warehouse indexes
-CREATE INDEX idx_warehouses_tenant_id ON warehouses(tenant_id);
-CREATE INDEX idx_warehouses_code ON warehouses(code);
-CREATE INDEX idx_warehouses_status ON warehouses(status);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouses_tenant_id') THEN
+        CREATE INDEX idx_warehouses_tenant_id ON warehouses(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouses_code') THEN
+        CREATE INDEX idx_warehouses_code ON warehouses(code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouses_status') THEN
+        CREATE INDEX idx_warehouses_status ON warehouses(status);
+    END IF;
+END $$;
 
--- Location indexes
-CREATE INDEX idx_warehouse_locations_warehouse_id ON warehouse_locations(warehouse_id);
-CREATE INDEX idx_warehouse_locations_parent_id ON warehouse_locations(parent_id);
-CREATE INDEX idx_warehouse_locations_code ON warehouse_locations(warehouse_id, code);
-CREATE INDEX idx_warehouse_locations_type ON warehouse_locations(location_type);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouse_locations_warehouse_id') THEN
+        CREATE INDEX idx_warehouse_locations_warehouse_id ON warehouse_locations(warehouse_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouse_locations_parent_id') THEN
+        CREATE INDEX idx_warehouse_locations_parent_id ON warehouse_locations(parent_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouse_locations_code') THEN
+        CREATE INDEX idx_warehouse_locations_code ON warehouse_locations(warehouse_id, code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_warehouse_locations_type') THEN
+        CREATE INDEX idx_warehouse_locations_type ON warehouse_locations(location_type);
+    END IF;
+END $$;
 
--- Supplier indexes
-CREATE INDEX idx_suppliers_tenant_id ON suppliers(tenant_id);
-CREATE INDEX idx_suppliers_code ON suppliers(code);
-CREATE INDEX idx_suppliers_name ON suppliers(name);
-CREATE INDEX idx_suppliers_status ON suppliers(status);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_suppliers_tenant_id') THEN
+        CREATE INDEX idx_suppliers_tenant_id ON suppliers(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_suppliers_code') THEN
+        CREATE INDEX idx_suppliers_code ON suppliers(code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_suppliers_name') THEN
+        CREATE INDEX idx_suppliers_name ON suppliers(name);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_suppliers_status') THEN
+        CREATE INDEX idx_suppliers_status ON suppliers(status);
+    END IF;
+END $$;
 
--- Customer indexes
-CREATE INDEX idx_customers_tenant_id ON customers(tenant_id);
-CREATE INDEX idx_customers_code ON customers(code);
-CREATE INDEX idx_customers_name ON customers(name);
-CREATE INDEX idx_customers_status ON customers(status);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_customers_tenant_id') THEN
+        CREATE INDEX idx_customers_tenant_id ON customers(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_customers_code') THEN
+        CREATE INDEX idx_customers_code ON customers(code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_customers_name') THEN
+        CREATE INDEX idx_customers_name ON customers(name);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_customers_status') THEN
+        CREATE INDEX idx_customers_status ON customers(status);
+    END IF;
+END $$;
 
--- Price list indexes
-CREATE INDEX idx_price_lists_tenant_id ON price_lists(tenant_id);
-CREATE INDEX idx_price_lists_code ON price_lists(code);
-CREATE INDEX idx_price_lists_type ON price_lists(type);
-CREATE INDEX idx_price_lists_currency ON price_lists(currency);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_price_lists_tenant_id') THEN
+        CREATE INDEX idx_price_lists_tenant_id ON price_lists(tenant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_price_lists_code') THEN
+        CREATE INDEX idx_price_lists_code ON price_lists(code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_price_lists_type') THEN
+        CREATE INDEX idx_price_lists_type ON price_lists(type);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_price_lists_currency') THEN
+        CREATE INDEX idx_price_lists_currency ON price_lists(currency);
+    END IF;
+END $$;
 
--- Product price indexes
-CREATE INDEX idx_product_prices_price_list_id ON product_prices(price_list_id);
-CREATE INDEX idx_product_prices_product_id ON product_prices(product_id);
-CREATE INDEX idx_product_prices_variant_id ON product_prices(variant_id);
-CREATE INDEX idx_product_prices_validity ON product_prices(valid_from, valid_to);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_prices_price_list_id') THEN
+        CREATE INDEX idx_product_prices_price_list_id ON product_prices(price_list_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_prices_product_id') THEN
+        CREATE INDEX idx_product_prices_product_id ON product_prices(product_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_prices_variant_id') THEN
+        CREATE INDEX idx_product_prices_variant_id ON product_prices(variant_id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_product_prices_validity') THEN
+        CREATE INDEX idx_product_prices_validity ON product_prices(valid_from, valid_to);
+    END IF;
+END $$;
 
 -- =============================================================================
 -- TRIGGERS
 -- =============================================================================
 
--- Create triggers for updated_at columns
-CREATE TRIGGER update_product_categories_updated_at BEFORE UPDATE ON product_categories
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_product_brands_updated_at BEFORE UPDATE ON product_brands
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_products_updated_at BEFORE UPDATE ON products
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_product_variants_updated_at BEFORE UPDATE ON product_variants
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_warehouses_updated_at BEFORE UPDATE ON warehouses
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_warehouse_locations_updated_at BEFORE UPDATE ON warehouse_locations
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_suppliers_updated_at BEFORE UPDATE ON suppliers
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_customers_updated_at BEFORE UPDATE ON customers
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_price_lists_updated_at BEFORE UPDATE ON price_lists
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_product_prices_updated_at BEFORE UPDATE ON product_prices
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_categories_updated_at') THEN
+        CREATE TRIGGER update_product_categories_updated_at BEFORE UPDATE ON product_categories
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_brands_updated_at') THEN
+        CREATE TRIGGER update_product_brands_updated_at BEFORE UPDATE ON product_brands
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_products_updated_at') THEN
+        CREATE TRIGGER update_products_updated_at BEFORE UPDATE ON products
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_variants_updated_at') THEN
+        CREATE TRIGGER update_product_variants_updated_at BEFORE UPDATE ON product_variants
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_warehouses_updated_at') THEN
+        CREATE TRIGGER update_warehouses_updated_at BEFORE UPDATE ON warehouses
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_warehouse_locations_updated_at') THEN
+        CREATE TRIGGER update_warehouse_locations_updated_at BEFORE UPDATE ON warehouse_locations
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_suppliers_updated_at') THEN
+        CREATE TRIGGER update_suppliers_updated_at BEFORE UPDATE ON suppliers
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_customers_updated_at') THEN
+        CREATE TRIGGER update_customers_updated_at BEFORE UPDATE ON customers
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_price_lists_updated_at') THEN
+        CREATE TRIGGER update_price_lists_updated_at BEFORE UPDATE ON price_lists
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_prices_updated_at') THEN
+        CREATE TRIGGER update_product_prices_updated_at BEFORE UPDATE ON product_prices
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
 
 -- =============================================================================
 -- SEED DATA
@@ -354,7 +453,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM product_categories pc
+      WHERE pc.tenant_id = t.id AND pc.code = 'ELEC'
+  );
 
 INSERT INTO product_categories (tenant_id, name, description, code, sort_order, created_by)
 SELECT 
@@ -366,7 +469,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM product_categories pc
+      WHERE pc.tenant_id = t.id AND pc.code = 'CLOTH'
+  );
 
 INSERT INTO product_categories (tenant_id, name, description, code, sort_order, created_by)
 SELECT 
@@ -378,7 +485,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM product_categories pc
+      WHERE pc.tenant_id = t.id AND pc.code = 'HOME'
+  );
 
 -- Insert default brands
 INSERT INTO product_brands (tenant_id, name, description, created_by)
@@ -389,7 +500,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM product_brands pb
+      WHERE pb.tenant_id = t.id AND pb.name = 'Generic'
+  );
 
 INSERT INTO product_brands (tenant_id, name, description, created_by)
 SELECT 
@@ -399,7 +514,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM product_brands pb
+      WHERE pb.tenant_id = t.id AND pb.name = 'Premium'
+  );
 
 -- Insert default warehouse
 INSERT INTO warehouses (tenant_id, code, name, description, timezone, created_by)
@@ -412,7 +531,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM warehouses w2
+      WHERE w2.tenant_id = t.id AND w2.code = 'WH001'
+  );
 
 -- Insert default warehouse locations
 INSERT INTO warehouse_locations (warehouse_id, code, name, description, location_type, created_by)
@@ -426,7 +549,11 @@ SELECT
 FROM warehouses w
 JOIN users u ON u.email = 'admin@inventory.com'
 JOIN tenants t ON w.tenant_id = t.id AND u.tenant_id = t.id
-WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001';
+WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM warehouse_locations wl
+      WHERE wl.warehouse_id = w.id AND wl.code = 'A001'
+  );
 
 INSERT INTO warehouse_locations (warehouse_id, code, name, description, location_type, parent_id, created_by)
 SELECT 
@@ -441,7 +568,11 @@ FROM warehouses w
 JOIN warehouse_locations l ON l.warehouse_id = w.id AND l.code = 'A001'
 JOIN users u ON u.email = 'admin@inventory.com'
 JOIN tenants t ON w.tenant_id = t.id AND u.tenant_id = t.id
-WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001';
+WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM warehouse_locations wl
+      WHERE wl.warehouse_id = w.id AND wl.code = 'R001'
+  );
 
 INSERT INTO warehouse_locations (warehouse_id, code, name, description, location_type, parent_id, created_by)
 SELECT 
@@ -456,7 +587,11 @@ FROM warehouses w
 JOIN warehouse_locations l ON l.warehouse_id = w.id AND l.code = 'R001'
 JOIN users u ON u.email = 'admin@inventory.com'
 JOIN tenants t ON w.tenant_id = t.id AND u.tenant_id = t.id
-WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001';
+WHERE w.code = 'WH001' AND t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM warehouse_locations wl
+      WHERE wl.warehouse_id = w.id AND wl.code = 'B001'
+  );
 
 -- Insert default price lists
 INSERT INTO price_lists (tenant_id, code, name, description, type, currency, is_default, created_by)
@@ -471,7 +606,11 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM price_lists pl
+      WHERE pl.tenant_id = t.id AND pl.code = 'BUY001'
+  );
 
 INSERT INTO price_lists (tenant_id, code, name, description, type, currency, is_default, created_by)
 SELECT 
@@ -485,4 +624,8 @@ SELECT
     u.id
 FROM tenants t
 JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001'; 
+WHERE t.code = 'demo-tenant-001'
+  AND NOT EXISTS (
+      SELECT 1 FROM price_lists pl
+      WHERE pl.tenant_id = t.id AND pl.code = 'SELL001'
+  );

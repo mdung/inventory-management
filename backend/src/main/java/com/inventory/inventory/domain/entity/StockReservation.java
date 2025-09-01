@@ -85,6 +85,9 @@ public class StockReservation extends BaseEntity implements TenantAware {
     @Column(name = "released_at")
     private LocalDateTime releasedAt;
 
+    @Column(name = "fulfilled_at")
+    private LocalDateTime fulfilledAt;
+
     @Column(name = "notes", length = 500)
     private String notes;
 
@@ -94,6 +97,15 @@ public class StockReservation extends BaseEntity implements TenantAware {
     // Business methods
     public boolean isActive() {
         return status == ReservationStatus.ACTIVE;
+    }
+
+    // Additional getter methods for compatibility
+    public String getReservationType() {
+        return referenceType;
+    }
+
+    public LocalDateTime getExpiryDate() {
+        return expiresAt;
     }
 
     public boolean isExpired() {
@@ -138,6 +150,10 @@ public class StockReservation extends BaseEntity implements TenantAware {
         if (expiresAt == null) return false;
         LocalDateTime renewalThreshold = LocalDateTime.now().plusHours(24); // 24 hours before expiry
         return LocalDateTime.now().isAfter(renewalThreshold);
+    }
+
+    public void setExpiryDate(LocalDateTime expiryDate) {
+        this.expiresAt = expiryDate;
     }
 
     @PrePersist

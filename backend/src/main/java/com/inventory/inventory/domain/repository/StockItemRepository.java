@@ -28,9 +28,9 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT si FROM StockItem si " +
-           "WHERE si.productId = :productId " +
-           "AND si.warehouseId = :warehouseId " +
-           "AND si.locationId = :locationId " +
+           "WHERE si.product.id = :productId " +
+           "AND si.warehouse.id = :warehouseId " +
+           "AND si.location.id = :locationId " +
            "AND si.tenantId = :tenantId")
     Optional<StockItem> findByProductIdAndWarehouseIdAndLocationIdAndTenantIdWithLock(
             @Param("productId") UUID productId,
@@ -68,7 +68,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
      * Find stock items with low stock (below reorder point).
      */
     @Query("SELECT si FROM StockItem si " +
-           "JOIN Product p ON si.product.id = p.id " +
+           "JOIN si.product p " +
            "WHERE si.quantity <= p.reorderPoint " +
            "AND si.tenantId = :tenantId " +
            "AND si.isActive = true")
@@ -92,9 +92,11 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     List<StockItem> findNegativeStockItems(@Param("tenantId") String tenantId);
 
     /**
-     * Find stock items by status.
+     * Find stock items by status (maps string status to boolean isActive).
      */
-    List<StockItem> findByStatusAndTenantId(String status, String tenantId);
+    @Query("SELECT si FROM StockItem si WHERE si.tenantId = :tenantId " +
+           "AND ((:status = 'ACTIVE' AND si.isActive = true) OR (:status = 'INACTIVE' AND si.isActive = false))")
+    List<StockItem> findByStatusAndTenantId(@Param("status") String status, @Param("tenantId") String tenantId);
 
     /**
      * Find stock items with quantity above a threshold.
@@ -115,7 +117,9 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     /**
      * Count active stock items for a tenant.
      */
-    long countByStatusAndTenantId(String status, String tenantId);
+    @Query("SELECT COUNT(si) FROM StockItem si WHERE si.tenantId = :tenantId " +
+           "AND ((:status = 'ACTIVE' AND si.isActive = true) OR (:status = 'INACTIVE' AND si.isActive = false))")
+    long countByStatusAndTenantId(@Param("status") String status, @Param("tenantId") String tenantId);
 
     /**
      * Find stock items that haven't had movements in a specified period.
@@ -137,12 +141,14 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     /**
      * Count low stock products for a tenant.
      */
-    long countLowStockProducts(String tenantId);
+    @Query("SELECT COUNT(si) FROM StockItem si JOIN si.product p " +
+           "WHERE si.quantity <= p.reorderPoint AND si.tenantId = :tenantId AND si.isActive = true")
+    long countLowStockProducts(@Param("tenantId") String tenantId);
 
     /**
      * Calculate total inventory value for a tenant.
      */
-    @Query("SELECT COALESCE(SUM(si.quantity * p.standardCost), 0) FROM StockItem si JOIN Product p ON si.product.id = p.id WHERE si.tenantId = :tenantId")
+    @Query("SELECT COALESCE(SUM(si.quantity * p.standardCost), 0) FROM StockItem si JOIN si.product p WHERE si.tenantId = :tenantId")
     BigDecimal calculateTotalInventoryValue(@Param("tenantId") String tenantId);
 
     /**
@@ -152,7 +158,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
            "(:productId IS NULL OR si.product.id = :productId) AND " +
            "(:warehouseId IS NULL OR si.warehouse.id = :warehouseId) AND " +
            "(:locationId IS NULL OR si.location.id = :locationId) AND " +
-           "(:status IS NULL OR si.isActive = :status) AND " +
+           "(:status IS NULL OR (:status = 'ACTIVE' AND si.isActive = true) OR (:status = 'INACTIVE' AND si.isActive = false)) AND " +
            "(:lowStock IS NULL OR (:lowStock = true AND si.quantity <= si.product.reorderPoint)) AND " +
            "si.tenantId = :tenantId")
     Page<StockItem> findBySearchCriteria(

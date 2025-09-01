@@ -18,9 +18,9 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
 
     Optional<SalesOrder> findByIdAndTenantId(UUID id, String tenantId);
 
-    Optional<SalesOrder> findByOrderNumberAndTenantId(String orderNumber, String tenantId);
+    Optional<SalesOrder> findBySoNumberAndTenantId(String soNumber, String tenantId);
 
-    boolean existsByOrderNumberAndTenantId(String orderNumber, String tenantId);
+    boolean existsBySoNumberAndTenantId(String soNumber, String tenantId);
 
     List<SalesOrder> findByCustomerIdAndTenantId(UUID customerId, String tenantId);
 
@@ -31,14 +31,14 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
            "(:status IS NULL OR so.status = :status) AND " +
            "(:dateFrom IS NULL OR so.orderDate >= :dateFrom) AND " +
            "(:dateTo IS NULL OR so.orderDate <= :dateTo) AND " +
-           "(:orderNumber IS NULL OR so.orderNumber LIKE %:orderNumber%) AND " +
+           "(:soNumber IS NULL OR so.soNumber LIKE %:soNumber%) AND " +
            "so.tenantId = :tenantId")
     Page<SalesOrder> findBySearchCriteria(
             @Param("customerId") UUID customerId,
             @Param("status") String status,
             @Param("dateFrom") LocalDate dateFrom,
             @Param("dateTo") LocalDate dateTo,
-            @Param("orderNumber") String orderNumber,
+            @Param("soNumber") String soNumber,
             @Param("tenantId") String tenantId,
             Pageable pageable
     );

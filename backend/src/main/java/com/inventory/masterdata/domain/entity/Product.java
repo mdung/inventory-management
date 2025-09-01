@@ -88,6 +88,24 @@ public class Product extends BaseEntity implements TenantAware {
     @Column(name = "selling_price", precision = 15, scale = 2)
     private BigDecimal sellingPrice;
 
+    @Column(name = "list_price", precision = 15, scale = 2)
+    private BigDecimal listPrice;
+
+    @Column(name = "min_order_quantity", precision = 15, scale = 3)
+    private BigDecimal minOrderQuantity;
+
+    @Column(name = "max_order_quantity", precision = 15, scale = 3)
+    private BigDecimal maxOrderQuantity;
+
+    @Column(name = "economic_order_quantity", precision = 15, scale = 3)
+    private BigDecimal economicOrderQuantity;
+
+    @Column(name = "lead_time_days")
+    private Integer leadTimeDays;
+
+    @Column(name = "shelf_life_days")
+    private Integer shelfLifeDays;
+
     @Column(name = "weight", precision = 10, scale = 3)
     private BigDecimal weight;
 
@@ -99,6 +117,18 @@ public class Product extends BaseEntity implements TenantAware {
 
     @Column(name = "is_kit", nullable = false)
     private Boolean isKit;
+
+    @Column(name = "is_serialized")
+    private Boolean isSerialized;
+
+    @Column(name = "is_lot_tracked")
+    private Boolean isLotTracked;
+
+    @Column(name = "is_expiry_tracked")
+    private Boolean isExpiryTracked;
+
+    @Column(name = "status", length = 50)
+    private String status;
 
     @Column(name = "kit_components", columnDefinition = "jsonb")
     private String kitComponents;
@@ -134,6 +164,18 @@ public class Product extends BaseEntity implements TenantAware {
         return minStockLevel != null && reorderPoint != null;
     }
 
+    public boolean isSerialized() {
+        return Boolean.TRUE.equals(isSerialized);
+    }
+
+    public boolean isLotTracked() {
+        return Boolean.TRUE.equals(isLotTracked);
+    }
+
+    public boolean isExpiryTracked() {
+        return Boolean.TRUE.equals(isExpiryTracked);
+    }
+
     @PrePersist
     protected void onCreate() {
         super.onCreate();
@@ -151,6 +193,18 @@ public class Product extends BaseEntity implements TenantAware {
         }
         if (trackExpiry == null) {
             trackExpiry = false;
+        }
+        if (isSerialized == null) {
+            isSerialized = false;
+        }
+        if (isLotTracked == null) {
+            isLotTracked = false;
+        }
+        if (isExpiryTracked == null) {
+            isExpiryTracked = false;
+        }
+        if (status == null) {
+            status = "ACTIVE";
         }
     }
 

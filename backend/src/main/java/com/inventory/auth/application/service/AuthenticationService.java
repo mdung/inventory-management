@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.ArrayList;
 
 @Service
 @RequiredArgsConstructor
@@ -39,7 +40,7 @@ public class AuthenticationService {
         try {
             // Authenticate user
             Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.tenantId() + ":" + request.username(), request.password())
+                new UsernamePasswordAuthenticationToken(request.username(), request.password(), new ArrayList<>())
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);

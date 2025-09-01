@@ -1,6 +1,8 @@
 package com.inventory.admin.domain.entity;
 
 import com.inventory.common.domain.entity.BaseEntity;
+import com.inventory.common.domain.annotation.SQLDelete;
+import com.inventory.common.domain.annotation.Where;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

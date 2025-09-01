@@ -1,7 +1,7 @@
 package com.inventory.inventory.domain.service;
 
 import com.inventory.inventory.domain.entity.StockItem;
-import com.inventory.inventory.domain.enums.CostingMethod;
+import com.inventory.masterdata.domain.entity.Product.CostingMethod;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,9 +39,6 @@ public class CostingService {
             case FIFO:
                 updateFIFOCost(stockItem);
                 break;
-            case LIFO:
-                updateLIFOCost(stockItem);
-                break;
             case STANDARD:
                 updateStandardCost(stockItem);
                 break;
@@ -72,16 +69,7 @@ public class CostingService {
         }
     }
 
-    /**
-     * Updates the LIFO cost for a stock item.
-     */
-    private void updateLIFOCost(StockItem stockItem) {
-        // LIFO implementation would track individual cost layers
-        // For now, use standard cost as approximation
-        if (stockItem.getProduct().getStandardCost() != null) {
-            stockItem.setUnitCost(stockItem.getProduct().getStandardCost());
-        }
-    }
+
 
     /**
      * Updates the standard cost for a stock item.

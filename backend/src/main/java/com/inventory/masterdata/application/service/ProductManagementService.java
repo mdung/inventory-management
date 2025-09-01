@@ -14,8 +14,12 @@ import com.inventory.masterdata.application.dto.ProductResponse;
 import com.inventory.masterdata.application.dto.ProductSearchRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,11 +42,12 @@ public class ProductManagementService {
         log.debug("Searching products with criteria: {} for tenant: {}", searchRequest, tenantId);
         
         Page<Product> products = productRepository.findBySearchCriteria(
-                searchRequest.getSku(),
                 searchRequest.getName(),
+                searchRequest.getSku(),
                 searchRequest.getCategoryId(),
                 searchRequest.getBrandId(),
                 searchRequest.getStatus(),
+                searchRequest.getStatus() != null && "ACTIVE".equals(searchRequest.getStatus()),
                 tenantId,
                 pageable
         );
@@ -51,6 +56,7 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':' + #productId", unless = "#result == null")
     public ProductResponse getProductById(UUID productId, String tenantId) {
         log.debug("Getting product by ID: {} for tenant: {}", productId, tenantId);
         
@@ -61,6 +67,7 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':sku:' + #sku", unless = "#result == null")
     public ProductResponse getProductBySku(String sku, String tenantId) {
         log.debug("Getting product by SKU: {} for tenant: {}", sku, tenantId);
         
@@ -71,6 +78,7 @@ public class ProductManagementService {
     }
 
     @Transactional
+    @CacheEvict(value = {"product-cache", "inventory-cache"}, allEntries = true)
     public ProductResponse createProduct(CreateProductRequest request, String tenantId) {
         log.info("Creating new product with SKU: {} for tenant: {}", request.getSku(), tenantId);
         
@@ -126,6 +134,8 @@ public class ProductManagementService {
     }
 
     @Transactional
+    @CachePut(value = "product-cache", key = "#tenantId + ':' + #productId")
+    @CacheEvict(value = "inventory-cache", allEntries = true)
     public ProductResponse updateProduct(UUID productId, UpdateProductRequest request, String tenantId) {
         log.info("Updating product with ID: {} for tenant: {}", productId, tenantId);
         
@@ -186,6 +196,7 @@ public class ProductManagementService {
     }
 
     @Transactional
+    @CacheEvict(value = {"product-cache", "inventory-cache"}, allEntries = true)
     public void deleteProduct(UUID productId, String tenantId) {
         log.info("Deleting product with ID: {} for tenant: {}", productId, tenantId);
         
@@ -206,6 +217,7 @@ public class ProductManagementService {
     }
 
     @Transactional
+    @CacheEvict(value = {"product-cache", "inventory-cache"}, allEntries = true)
     public void updateProductStatus(UUID productId, String status, String tenantId) {
         log.info("Updating product status to: {} for product ID: {} and tenant: {}", status, productId, tenantId);
         
@@ -218,6 +230,7 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':category:' + #categoryId")
     public List<ProductResponse> getProductsByCategory(UUID categoryId, String tenantId) {
         log.debug("Getting products by category ID: {} for tenant: {}", categoryId, tenantId);
         
@@ -228,6 +241,7 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':brand:' + #brandId")
     public List<ProductResponse> getProductsByBrand(UUID brandId, String tenantId) {
         log.debug("Getting products by brand ID: {} for tenant: {}", brandId, tenantId);
         
@@ -238,6 +252,7 @@ public class ProductManagementService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':low-stock'")
     public List<ProductResponse> getLowStockProducts(String tenantId) {
         log.debug("Getting low stock products for tenant: {}", tenantId);
         
@@ -294,7 +309,7 @@ public class ProductManagementService {
                 .categoryId(product.getCategory() != null ? product.getCategory().getId() : null)
                 .categoryName(product.getCategory() != null ? product.getCategory().getName() : null)
                 .unitOfMeasure(product.getUnitOfMeasure())
-                .costingMethod(product.getCostingMethod())
+                .costingMethod(product.getCostingMethod().name())
                 .standardCost(product.getStandardCost())
                 .listPrice(product.getListPrice())
                 .minOrderQuantity(product.getMinOrderQuantity())

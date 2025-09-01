@@ -1,6 +1,6 @@
 package com.inventory.masterdata.application.dto;
 
-import com.inventory.inventory.domain.enums.CostingMethod;
+import com.inventory.masterdata.domain.entity.Product.CostingMethod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

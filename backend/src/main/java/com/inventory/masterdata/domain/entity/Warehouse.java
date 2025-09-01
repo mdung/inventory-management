@@ -63,6 +63,12 @@ public class Warehouse extends BaseEntity implements TenantAware {
     @Column(name = "contact_email", length = 100)
     private String contactEmail;
 
+    @Column(name = "phone", length = 50)
+    private String phone;
+
+    @Column(name = "email", length = 100)
+    private String email;
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 

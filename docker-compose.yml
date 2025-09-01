@@ -1,110 +1,46 @@
 version: '3.8'
 
 services:
-  # PostgreSQL Database
-  db:
+  postgres:
     image: postgres:15-alpine
-    container_name: inventory-db
+    container_name: hms_postgres
     environment:
       POSTGRES_DB: inventory_system
-      POSTGRES_USER: inventory_user
-      POSTGRES_PASSWORD: inventory_pass
+      POSTGRES_USER: hms_user
+      POSTGRES_PASSWORD: hms_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./backend/src/main/resources/db/migration:/docker-entrypoint-initdb.d
-    networks:
-      - inventory-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U inventory_user -d inventory_system"]
+      test: ["CMD-SHELL", "pg_isready -U hms_user -d inventory_system"]
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # Redis for caching and sessions
   redis:
     image: redis:7-alpine
-    container_name: inventory-redis
+    container_name: hms_redis
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    networks:
-      - inventory-network
-    command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # MailHog for email testing
-  mailhog:
-    image: mailhog/mailhog:latest
-    container_name: inventory-mailhog
-    ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
-    networks:
-      - inventory-network
-
-  # Backend API Service
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.dev
-    container_name: inventory-api
-    ports:
-      - "8080:8080"
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/inventory_system
-      SPRING_DATASOURCE_USERNAME: inventory_user
-      SPRING_DATASOURCE_PASSWORD: inventory_pass
-      SPRING_REDIS_HOST: redis
-      SPRING_REDIS_PORT: 6379
-      SPRING_MAIL_HOST: mailhog
-      SPRING_MAIL_PORT: 1025
-    volumes:
-      - ./backend:/app
-      - ~/.m2:/root/.m2
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      mailhog:
-        condition: service_started
-    networks:
-      - inventory-network
-    profiles:
-      - full
-
-  # Frontend Web Service
-  web:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.dev
-    container_name: inventory-web
-    ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      VITE_API_BASE_URL: http://localhost:8080
-    depends_on:
-      - api
-    networks:
-      - inventory-network
-    profiles:
-      - full
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+    driver: local
   redis_data:
+    driver: local
 
 networks:
-  inventory-network:
-    driver: bridge 
+  default:
+    name: hms_network 

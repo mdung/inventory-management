@@ -96,6 +96,30 @@ public class PurchaseOrderLine extends BaseEntity implements TenantAware {
         return orderedQuantity.subtract(receivedQuantity);
     }
 
+    public BigDecimal getQuantityReceived() {
+        return receivedQuantity;
+    }
+
+    public BigDecimal getQuantity() {
+        return orderedQuantity;
+    }
+
+    public void setQuantityReceived(BigDecimal quantityReceived) {
+        this.receivedQuantity = quantityReceived;
+    }
+
+    // Custom builder method for quantity
+    public static class PurchaseOrderLineBuilder<C extends PurchaseOrderLine, B extends PurchaseOrderLineBuilder<C, B>> {
+        public B quantity(BigDecimal quantity) {
+            this.orderedQuantity = quantity;
+            return self();
+        }
+
+        protected B self() {
+            return (B) this;
+        }
+    }
+
     public boolean canReceive() {
         return getRemainingQuantity().compareTo(BigDecimal.ZERO) > 0;
     }

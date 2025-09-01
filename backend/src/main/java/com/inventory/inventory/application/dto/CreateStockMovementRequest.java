@@ -1,6 +1,6 @@
 package com.inventory.inventory.application.dto;
 
-import com.inventory.inventory.domain.enums.MovementType;
+import com.inventory.inventory.domain.entity.StockMovement.MovementType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

@@ -11,5 +11,5 @@ public class PurchaseOrderSearchRequest {
     private String status;
     private LocalDate dateFrom;
     private LocalDate dateTo;
-    private String orderNumber;
+    private String poNumber;
 }

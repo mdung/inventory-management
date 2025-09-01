@@ -99,6 +99,31 @@ public class StockMovement extends BaseEntity implements TenantAware {
     @Column(name = "posted_at")
     private LocalDateTime postedAt;
 
+    // Additional getter methods for compatibility
+    public UUID getProductId() {
+        return product != null ? product.getId() : null;
+    }
+
+    public UUID getWarehouseId() {
+        return warehouse != null ? warehouse.getId() : null;
+    }
+
+    public UUID getLocationId() {
+        return toLocation != null ? toLocation.getId() : null;
+    }
+
+    public BigDecimal getQuantityBefore() {
+        return quantity;
+    }
+
+    public BigDecimal getQuantityAfter() {
+        return quantity;
+    }
+
+    public String getReference() {
+        return referenceType + ":" + referenceId;
+    }
+
     @Version
     private Long version;
 

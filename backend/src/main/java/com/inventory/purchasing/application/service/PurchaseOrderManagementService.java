@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -44,12 +45,13 @@ public class PurchaseOrderManagementService {
     public Page<PurchaseOrderResponse> searchPurchaseOrders(PurchaseOrderSearchRequest searchRequest, Pageable pageable, String tenantId) {
         log.debug("Searching purchase orders with criteria: {} for tenant: {}", searchRequest, tenantId);
         
+        // The repository expects LocalDate parameters
         Page<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findBySearchCriteria(
                 searchRequest.getSupplierId(),
                 searchRequest.getStatus(),
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
-                searchRequest.getOrderNumber(),
+                searchRequest.getPoNumber(),
                 tenantId,
                 pageable
         );
@@ -68,11 +70,11 @@ public class PurchaseOrderManagementService {
     }
 
     @Transactional(readOnly = true)
-    public PurchaseOrderResponse getPurchaseOrderByOrderNumber(String orderNumber, String tenantId) {
-        log.debug("Getting purchase order by order number: {} for tenant: {}", orderNumber, tenantId);
+    public PurchaseOrderResponse getPurchaseOrderByPoNumber(String poNumber, String tenantId) {
+        log.debug("Getting purchase order by PO number: {} for tenant: {}", poNumber, tenantId);
         
-        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByOrderNumberAndTenantId(orderNumber, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with order number: " + orderNumber));
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByPoNumberAndTenantId(poNumber, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with PO number: " + poNumber));
         
         return mapToPurchaseOrderResponse(purchaseOrder);
     }
@@ -83,9 +85,9 @@ public class PurchaseOrderManagementService {
         
         validateCreatePurchaseOrderRequest(request);
         
-        // Check if order number already exists
-        if (purchaseOrderRepository.existsByOrderNumberAndTenantId(request.getOrderNumber(), tenantId)) {
-            throw new BusinessException("Purchase order with order number '" + request.getOrderNumber() + "' already exists");
+        // Check if PO number already exists
+        if (purchaseOrderRepository.existsByPoNumberAndTenantId(request.getPoNumber(), tenantId)) {
+            throw new BusinessException("Purchase order with PO number '" + request.getPoNumber() + "' already exists");
         }
         
         // Validate supplier exists
@@ -96,14 +98,18 @@ public class PurchaseOrderManagementService {
         Warehouse warehouse = warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
         
-        // Create purchase order
+        // Create purchase order with proper date handling
+        LocalDateTime orderDateTime = request.getOrderDate() != null ? 
+            request.getOrderDate().atStartOfDay() : LocalDateTime.now();
+        
         PurchaseOrder purchaseOrder = PurchaseOrder.builder()
-                .orderNumber(request.getOrderNumber())
+                .poNumber(request.getPoNumber())
                 .supplier(supplier)
-                .warehouse(warehouse)
-                .orderDate(request.getOrderDate())
-                .expectedDeliveryDate(request.getExpectedDeliveryDate())
-                .status("PENDING")
+                .deliveryWarehouse(warehouse)
+                .orderDate(orderDateTime)
+                .expectedDeliveryDate(request.getExpectedDeliveryDate() != null ? 
+                    request.getExpectedDeliveryDate().atStartOfDay() : null)
+                .status(PurchaseOrder.PurchaseOrderStatus.DRAFT)
                 .notes(request.getNotes())
                 .tenantId(tenantId)
                 .build();
@@ -143,7 +149,10 @@ public class PurchaseOrderManagementService {
         validateUpdatePurchaseOrderRequest(request);
         
         // Update fields
-        purchaseOrder.setExpectedDeliveryDate(request.getExpectedDeliveryDate());
+        // FIX 1: Convert LocalDate to LocalDateTime for expectedDeliveryDate
+        LocalDateTime expectedDeliveryDateTime = request.getExpectedDeliveryDate() != null ? 
+            request.getExpectedDeliveryDate().atStartOfDay() : null;
+        purchaseOrder.setExpectedDeliveryDate(expectedDeliveryDateTime);
         purchaseOrder.setNotes(request.getNotes());
         
         // Update lines if provided
@@ -201,7 +210,7 @@ public class PurchaseOrderManagementService {
             throw new BusinessException("Invalid status transition from " + purchaseOrder.getStatus() + " to " + status);
         }
         
-        purchaseOrder.setStatus(status);
+        purchaseOrder.setStatus(toStatus(status));
         purchaseOrderRepository.save(purchaseOrder);
         log.info("Purchase order status updated successfully to: {}", status);
     }
@@ -214,21 +223,21 @@ public class PurchaseOrderManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with ID: " + purchaseOrderId));
         
         // Check if order can be received
-        if (!"APPROVED".equals(purchaseOrder.getStatus())) {
+        if (!PurchaseOrder.PurchaseOrderStatus.APPROVED.equals(purchaseOrder.getStatus())) {
             throw new BusinessException("Purchase order must be approved before receiving");
         }
         
-        // Process each received line
-        for (ReceiveLineRequest lineRequest : request.getLines()) {
+        // Process each received line - FIX 4: use nested type consistently
+        for (ReceivePurchaseOrderRequest.ReceiveLineRequest lineRequest : request.getLines()) {
             PurchaseOrderLine line = purchaseOrderLineRepository.findByIdAndTenantId(lineRequest.getLineId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Purchase order line not found with ID: " + lineRequest.getLineId()));
             
-            // Post inventory movement
+            // Post inventory movement - FIX 5: map MovementType enum
             inventoryPostingService.postMovement(
                     line.getProduct().getId(),
                     purchaseOrder.getWarehouse().getId(),
                     lineRequest.getLocationId(),
-                    MovementType.RECEIPT,
+                    mapMovementType(MovementType.RECEIPT),
                     lineRequest.getQuantityReceived(),
                     purchaseOrder.getOrderNumber(),
                     "PURCHASE_ORDER",
@@ -243,9 +252,9 @@ public class PurchaseOrderManagementService {
         
         // Update order status
         if (isFullyReceived(purchaseOrder)) {
-            purchaseOrder.setStatus("RECEIVED");
+            purchaseOrder.setStatus(PurchaseOrder.PurchaseOrderStatus.FULLY_RECEIVED);
         } else {
-            purchaseOrder.setStatus("PARTIALLY_RECEIVED");
+            purchaseOrder.setStatus(PurchaseOrder.PurchaseOrderStatus.PARTIALLY_RECEIVED);
         }
         
         purchaseOrderRepository.save(purchaseOrder);
@@ -300,21 +309,24 @@ public class PurchaseOrderManagementService {
     }
 
     private boolean canUpdatePurchaseOrder(PurchaseOrder purchaseOrder) {
-        return "PENDING".equals(purchaseOrder.getStatus()) || "APPROVED".equals(purchaseOrder.getStatus());
+        return PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(purchaseOrder.getStatus()) || 
+               PurchaseOrder.PurchaseOrderStatus.APPROVED.equals(purchaseOrder.getStatus());
     }
 
     private boolean canDeletePurchaseOrder(PurchaseOrder purchaseOrder) {
-        return "PENDING".equals(purchaseOrder.getStatus());
+        return PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(purchaseOrder.getStatus());
     }
 
-    private boolean isValidStatusTransition(String currentStatus, String newStatus) {
+    private boolean isValidStatusTransition(PurchaseOrder.PurchaseOrderStatus currentStatus, String newStatus) {
         // Define valid status transitions
-        if ("PENDING".equals(currentStatus)) {
+        if (PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(currentStatus)) {
             return "APPROVED".equals(newStatus) || "CANCELLED".equals(newStatus);
-        } else if ("APPROVED".equals(currentStatus)) {
-            return "PARTIALLY_RECEIVED".equals(newStatus) || "RECEIVED".equals(newStatus) || "CANCELLED".equals(newStatus);
-        } else if ("PARTIALLY_RECEIVED".equals(currentStatus)) {
-            return "RECEIVED".equals(newStatus);
+        } else if (PurchaseOrder.PurchaseOrderStatus.APPROVED.equals(currentStatus)) {
+            return "ORDERED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if (PurchaseOrder.PurchaseOrderStatus.ORDERED.equals(currentStatus)) {
+            return "PARTIALLY_RECEIVED".equals(newStatus) || "FULLY_RECEIVED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if (PurchaseOrder.PurchaseOrderStatus.PARTIALLY_RECEIVED.equals(currentStatus)) {
+            return "FULLY_RECEIVED".equals(newStatus);
         }
         return false;
     }
@@ -326,8 +338,8 @@ public class PurchaseOrderManagementService {
     }
 
     private void validateCreatePurchaseOrderRequest(CreatePurchaseOrderRequest request) {
-        if (request.getOrderNumber() == null || request.getOrderNumber().trim().isEmpty()) {
-            throw new BusinessException("Order number is required");
+        if (request.getPoNumber() == null || request.getPoNumber().trim().isEmpty()) {
+            throw new BusinessException("PO number is required");
         }
         if (request.getSupplierId() == null) {
             throw new BusinessException("Supplier ID is required");
@@ -354,14 +366,16 @@ public class PurchaseOrderManagementService {
         
         return PurchaseOrderResponse.builder()
                 .id(purchaseOrder.getId())
-                .orderNumber(purchaseOrder.getOrderNumber())
+                .poNumber(purchaseOrder.getPoNumber())
                 .supplierId(purchaseOrder.getSupplier().getId())
                 .supplierName(purchaseOrder.getSupplier().getName())
                 .warehouseId(purchaseOrder.getWarehouse().getId())
                 .warehouseName(purchaseOrder.getWarehouse().getName())
-                .orderDate(purchaseOrder.getOrderDate())
-                .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate())
-                .status(purchaseOrder.getStatus())
+                .orderDate(purchaseOrder.getOrderDate() != null ? 
+                    purchaseOrder.getOrderDate().toLocalDate() : null)
+                .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate() != null ? 
+                    purchaseOrder.getExpectedDeliveryDate().toLocalDate() : null)
+                .status(fromStatus(purchaseOrder.getStatus()))
                 .totalAmount(purchaseOrder.getTotalAmount())
                 .totalQuantity(purchaseOrder.getTotalQuantity())
                 .notes(purchaseOrder.getNotes())
@@ -383,5 +397,20 @@ public class PurchaseOrderManagementService {
                 .totalPrice(line.getUnitPrice().multiply(line.getQuantity()))
                 .notes(line.getNotes())
                 .build();
+    }
+
+    // FIX 3: Helper methods for String <-> Enum conversion
+    private PurchaseOrder.PurchaseOrderStatus toStatus(String statusStr) {
+        if (statusStr == null || statusStr.isBlank()) return null;
+        return PurchaseOrder.PurchaseOrderStatus.valueOf(statusStr.trim().toUpperCase());
+    }
+
+    private String fromStatus(PurchaseOrder.PurchaseOrderStatus status) {
+        return status != null ? status.name() : null;
+    }
+
+    // FIX 5: Map MovementType enum
+    private com.inventory.inventory.domain.entity.StockMovement.MovementType mapMovementType(MovementType movementType) {
+        return com.inventory.inventory.domain.entity.StockMovement.MovementType.valueOf(movementType.name());
     }
 }

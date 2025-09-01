@@ -19,8 +19,8 @@ import java.util.UUID;
 @AllArgsConstructor
 public class CreatePurchaseOrderRequest {
 
-    @NotBlank(message = "Order number is required")
-    private String orderNumber;
+    @NotBlank(message = "PO number is required")
+    private String poNumber;
 
     @NotNull(message = "Supplier ID is required")
     private UUID supplierId;

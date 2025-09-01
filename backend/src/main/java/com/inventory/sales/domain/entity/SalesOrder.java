@@ -3,6 +3,7 @@ package com.inventory.sales.domain.entity;
 import com.inventory.common.domain.entity.BaseEntity;
 import com.inventory.common.domain.entity.TenantAware;
 import com.inventory.masterdata.domain.entity.Customer;
+import com.inventory.masterdata.domain.entity.Warehouse;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -79,6 +80,12 @@ public class SalesOrder extends BaseEntity implements TenantAware {
     @Column(name = "total_amount", precision = 15, scale = 2)
     private BigDecimal totalAmount;
 
+    @Column(name = "total_quantity", precision = 15, scale = 3)
+    private BigDecimal totalQuantity;
+
+    @Column(name = "expected_ship_date")
+    private LocalDateTime expectedShipDate;
+
     @Column(name = "currency", length = 3, nullable = false)
     private String currency;
 
@@ -90,6 +97,8 @@ public class SalesOrder extends BaseEntity implements TenantAware {
 
     @Column(name = "approved_by")
     private String approvedBy;
+
+
 
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
@@ -207,6 +216,20 @@ public class SalesOrder extends BaseEntity implements TenantAware {
                 .add(taxAmount != null ? taxAmount : BigDecimal.ZERO)
                 .add(shippingAmount != null ? shippingAmount : BigDecimal.ZERO)
                 .subtract(discountAmount != null ? discountAmount : BigDecimal.ZERO);
+
+        this.totalQuantity = lines.stream()
+                .map(line -> line.getOrderedQuantity())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    // Business methods for external access
+    public String getOrderNumber() {
+        return soNumber;
+    }
+
+    public Warehouse getWarehouse() {
+        // This would need to be implemented if warehouse relationship exists
+        return null;
     }
 
     @PrePersist

@@ -3,7 +3,7 @@ package com.inventory.inventory.domain.service;
 import com.inventory.common.domain.exception.BusinessException;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockMovement;
-import com.inventory.inventory.domain.enums.MovementType;
+import com.inventory.inventory.domain.entity.StockMovement.MovementType;
 import com.inventory.inventory.domain.repository.StockItemRepository;
 import com.inventory.inventory.domain.repository.StockMovementRepository;
 import lombok.RequiredArgsConstructor;
@@ -161,7 +161,7 @@ public class CycleCountService {
 
         // Create adjustment movement
         MovementType adjustmentType = countResult.variance().compareTo(BigDecimal.ZERO) > 0 ?
-                MovementType.ADJUSTMENT_POSITIVE : MovementType.ADJUSTMENT_NEGATIVE;
+                MovementType.STOCK_ADJUSTMENT_IN : MovementType.STOCK_ADJUSTMENT_OUT;
 
         BigDecimal adjustmentQuantity = countResult.variance().abs();
 

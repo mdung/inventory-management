@@ -395,7 +395,7 @@ public class ReportingService {
         List<Warehouse> warehouses = warehouseRepository.findByTenantId(tenantId);
         List<StockItem> allStockItems = stockItemRepository.findByTenantId(tenantId);
         
-        Map<UUID, WarehouseUtilization> warehouseUtilizations = new HashMap<>();
+        Map<UUID, WarehouseUtilizationReport.WarehouseUtilization> warehouseUtilizations = new HashMap<>();
         
         warehouses.forEach(warehouse -> {
             List<StockItem> warehouseItems = allStockItems.stream()
@@ -420,7 +420,7 @@ public class ReportingService {
             double utilizationPercentage = totalLocations > 0 ? 
                     (double) occupiedLocations / totalLocations * 100 : 0.0;
             
-            warehouseUtilizations.put(warehouse.getId(), WarehouseUtilization.builder()
+            warehouseUtilizations.put(warehouse.getId(), WarehouseUtilizationReport.WarehouseUtilization.builder()
                     .warehouse(warehouse)
                     .totalLocations(totalLocations)
                     .occupiedLocations(occupiedLocations)

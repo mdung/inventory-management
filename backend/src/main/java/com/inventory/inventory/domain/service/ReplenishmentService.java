@@ -3,7 +3,7 @@ package com.inventory.inventory.domain.service;
 import com.inventory.common.domain.exception.BusinessException;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockMovement;
-import com.inventory.inventory.domain.enums.MovementType;
+import com.inventory.inventory.domain.entity.StockMovement.MovementType;
 import com.inventory.inventory.domain.repository.StockItemRepository;
 import com.inventory.inventory.domain.repository.StockMovementRepository;
 import com.inventory.masterdata.domain.entity.Product;
@@ -223,7 +223,7 @@ public class ReplenishmentService {
         // Create a replenishment movement
         inventoryPostingService.postMovement(
                 productId, warehouseId, locationId,
-                MovementType.REPLENISHMENT, quantity,
+                MovementType.GOODS_RECEIPT, quantity,
                 "MANUAL_REPLENISHMENT", "MANUAL", null,
                 reason, tenantId
         );

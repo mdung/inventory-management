@@ -15,7 +15,7 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
 
     boolean existsByNameAndTenantId(String name, String tenantId);
 
-    List<ProductCategory> findByParentIdAndTenantId(UUID parentId, String tenantId);
+    List<ProductCategory> findByParentCategoryIdAndTenantId(UUID parentCategoryId, String tenantId);
 
-    List<ProductCategory> findByParentIdIsNullAndTenantId(String tenantId);
+    List<ProductCategory> findByParentCategoryIsNullAndTenantId(String tenantId);
 }

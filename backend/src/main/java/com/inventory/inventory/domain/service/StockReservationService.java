@@ -3,8 +3,8 @@ package com.inventory.inventory.domain.service;
 import com.inventory.common.domain.exception.BusinessException;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockReservation;
-import com.inventory.inventory.domain.enums.MovementType;
-import com.inventory.inventory.domain.enums.ReservationStatus;
+import com.inventory.inventory.domain.entity.StockMovement.MovementType;
+import com.inventory.inventory.domain.entity.StockReservation.ReservationStatus;
 import com.inventory.inventory.domain.enums.ReservationType;
 import com.inventory.inventory.domain.repository.StockItemRepository;
 import com.inventory.inventory.domain.repository.StockReservationRepository;
@@ -164,7 +164,7 @@ public class StockReservationService {
         }
 
         // Update reservation status
-        reservation.setStatus(ReservationStatus.FULFILLED);
+        reservation.setStatus(ReservationStatus.RELEASED);
         reservation.setFulfilledAt(LocalDateTime.now());
 
         // Create stock movement to issue the stock
@@ -172,7 +172,7 @@ public class StockReservationService {
                 reservation.getProduct().getId(),
                 reservation.getWarehouse().getId(),
                 reservation.getLocation().getId(),
-                MovementType.ISSUE,
+                MovementType.SALES_ORDER,
                 reservation.getQuantity(),
                 "RESERVATION_FULFILLMENT",
                 reservation.getReferenceType(),

@@ -1,7 +1,7 @@
 package com.inventory.inventory.domain.repository;
 
 import com.inventory.inventory.domain.entity.StockReservation;
-import com.inventory.inventory.domain.enums.ReservationStatus;
+import com.inventory.inventory.domain.entity.StockReservation.ReservationStatus;
 import com.inventory.inventory.domain.enums.ReservationType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,10 +15,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Repository interface for StockReservation entity.
- * Provides data access methods for stock reservations.
- */
 @Repository
 public interface StockReservationRepository extends JpaRepository<StockReservation, UUID> {
 
@@ -28,22 +24,25 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
     Optional<StockReservation> findByIdAndTenantId(UUID id, String tenantId);
 
     /**
-     * Find reservations by product ID.
+     * Find reservations by product.
      */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.product.id = :productId AND sr.tenantId = :tenantId ORDER BY sr.reservedAt DESC")
     List<StockReservation> findByProductIdAndTenantIdOrderByReservedAtDesc(
-            UUID productId, String tenantId);
+            @Param("productId") UUID productId, @Param("tenantId") String tenantId);
 
     /**
-     * Find reservations by warehouse ID.
+     * Find reservations by warehouse.
      */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.warehouse.id = :warehouseId AND sr.tenantId = :tenantId ORDER BY sr.reservedAt DESC")
     List<StockReservation> findByWarehouseIdAndTenantIdOrderByReservedAtDesc(
-            UUID warehouseId, String tenantId);
+            @Param("warehouseId") UUID warehouseId, @Param("tenantId") String tenantId);
 
     /**
-     * Find reservations by location ID.
+     * Find reservations by location.
      */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.location.id = :locationId AND sr.tenantId = :tenantId ORDER BY sr.reservedAt DESC")
     List<StockReservation> findByLocationIdAndTenantIdOrderByReservedAtDesc(
-            UUID locationId, String tenantId);
+            @Param("locationId") UUID locationId, @Param("tenantId") String tenantId);
 
     /**
      * Find reservations by status.
@@ -52,16 +51,18 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
             ReservationStatus status, String tenantId);
 
     /**
-     * Find reservations by type.
+     * Find reservations by reference type.
      */
-    List<StockReservation> findByReservationTypeAndTenantIdOrderByReservedAtDesc(
-            ReservationType reservationType, String tenantId);
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.referenceType = :referenceType AND sr.tenantId = :tenantId ORDER BY sr.reservedAt DESC")
+    List<StockReservation> findByReferenceTypeAndTenantIdOrderByReservedAtDesc(
+            @Param("referenceType") String referenceType, @Param("tenantId") String tenantId);
 
     /**
      * Find active reservations for a specific product and location.
      */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.product.id = :productId AND sr.warehouse.id = :warehouseId AND sr.location.id = :locationId AND sr.status = :status AND sr.tenantId = :tenantId")
     List<StockReservation> findByProductIdAndWarehouseIdAndLocationIdAndStatusAndTenantId(
-            UUID productId, UUID warehouseId, UUID locationId, ReservationStatus status, String tenantId);
+            @Param("productId") UUID productId, @Param("warehouseId") UUID warehouseId, @Param("locationId") UUID locationId, @Param("status") ReservationStatus status, @Param("tenantId") String tenantId);
 
     /**
      * Find reservations by reference type and reference ID.
@@ -78,13 +79,23 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
     /**
      * Find expired reservations (active reservations past expiry date).
      */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.status = :status AND sr.expiresAt < :expiryDate AND sr.tenantId = :tenantId")
     List<StockReservation> findByStatusAndExpiryDateBeforeAndTenantId(
-            ReservationStatus status, LocalDateTime expiryDate, String tenantId);
+            @Param("status") ReservationStatus status, @Param("expiryDate") LocalDateTime expiryDate, @Param("tenantId") String tenantId);
 
     /**
      * Find reservations by user who created them.
      */
-    List<StockReservation> findByCreatedByAndTenantIdOrderByReservedAtDesc(String createdBy, String tenantId);
+    @Query("""
+        select sr
+        from StockReservation sr
+        where sr.createdBy = :createdBy
+          and sr.tenantId = :tenantId
+        order by sr.reservedAt desc
+      """)
+    List<StockReservation> findByCreatedByAndTenantIdOrderByReservedAtDesc(
+        @Param("createdBy") String createdBy,
+        @Param("tenantId") String tenantId);
 
     /**
      * Find reservations with pagination for a specific tenant.
@@ -95,11 +106,11 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
      * Find reservations by multiple criteria with pagination.
      */
     @Query("SELECT sr FROM StockReservation sr " +
-           "WHERE (:productId IS NULL OR sr.productId = :productId) " +
-           "AND (:warehouseId IS NULL OR sr.warehouseId = :warehouseId) " +
-           "AND (:locationId IS NULL OR sr.locationId = :locationId) " +
+           "WHERE (:productId IS NULL OR sr.product.id = :productId) " +
+           "AND (:warehouseId IS NULL OR sr.warehouse.id = :warehouseId) " +
+           "AND (:locationId IS NULL OR sr.location.id = :locationId) " +
            "AND (:status IS NULL OR sr.status = :status) " +
-           "AND (:reservationType IS NULL OR sr.reservationType = :reservationType) " +
+           "AND (:referenceType IS NULL OR sr.referenceType = :referenceType) " +
            "AND (:startDate IS NULL OR sr.reservedAt >= :startDate) " +
            "AND (:endDate IS NULL OR sr.reservedAt <= :endDate) " +
            "AND sr.tenantId = :tenantId " +
@@ -109,7 +120,7 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
             @Param("warehouseId") UUID warehouseId,
             @Param("locationId") UUID locationId,
             @Param("status") ReservationStatus status,
-            @Param("reservationType") ReservationType reservationType,
+            @Param("referenceType") String referenceType,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate,
             @Param("tenantId") String tenantId,
@@ -122,9 +133,10 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
     long countByStatusAndTenantId(ReservationStatus status, String tenantId);
 
     /**
-     * Count reservations by type for a tenant.
+     * Count reservations by reference type for a tenant.
      */
-    long countByReservationTypeAndTenantId(ReservationType reservationType, String tenantId);
+    @Query("SELECT COUNT(sr) FROM StockReservation sr WHERE sr.referenceType = :referenceType AND sr.tenantId = :tenantId")
+    long countByReferenceTypeAndTenantId(@Param("referenceType") String referenceType, @Param("tenantId") String tenantId);
 
     /**
      * Count total reservations for a tenant.
@@ -136,9 +148,9 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
      */
     @Query("SELECT sr FROM StockReservation sr " +
            "WHERE sr.status = 'ACTIVE' " +
-           "AND sr.expiryDate BETWEEN :startDate AND :endDate " +
+           "AND sr.expiresAt BETWEEN :startDate AND :endDate " +
            "AND sr.tenantId = :tenantId " +
-           "ORDER BY sr.expiryDate ASC")
+           "ORDER BY sr.expiresAt ASC")
     List<StockReservation> findReservationsExpiringSoon(
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate,
@@ -159,15 +171,76 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
     );
 
     /**
-     * Find reservations that have been active for a long time.
+     * Find active reservations for a specific product.
+     */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.product.id = :productId AND sr.status = 'ACTIVE' AND sr.tenantId = :tenantId")
+    List<StockReservation> findActiveReservationsByProduct(
+            @Param("productId") UUID productId, @Param("tenantId") String tenantId);
+
+    /**
+     * Find active reservations for a specific warehouse.
+     */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.warehouse.id = :warehouseId AND sr.status = 'ACTIVE' AND sr.tenantId = :tenantId")
+    List<StockReservation> findActiveReservationsByWarehouse(
+            @Param("warehouseId") UUID warehouseId, @Param("tenantId") String tenantId);
+
+    /**
+     * Find active reservations for a specific location.
+     */
+    @Query("SELECT sr FROM StockReservation sr WHERE sr.location.id = :locationId AND sr.status = 'ACTIVE' AND sr.tenantId = :tenantId")
+    List<StockReservation> findActiveReservationsByLocation(
+            @Param("locationId") UUID locationId, @Param("tenantId") String tenantId);
+
+    /**
+     * Find reservations by lot number.
+     */
+    List<StockReservation> findByLotNumberAndTenantId(String lotNumber, String tenantId);
+
+    /**
+     * Find reservations by serial number.
+     */
+    List<StockReservation> findBySerialNumberAndTenantId(String serialNumber, String tenantId);
+
+    /**
+     * Find reservations that need renewal (expiring within 24 hours).
      */
     @Query("SELECT sr FROM StockReservation sr " +
            "WHERE sr.status = 'ACTIVE' " +
-           "AND sr.reservedAt < :cutoffDate " +
+           "AND sr.expiresAt IS NOT NULL " +
+           "AND sr.expiresAt BETWEEN :now AND :renewalThreshold " +
            "AND sr.tenantId = :tenantId " +
-           "ORDER BY sr.reservedAt ASC")
-    List<StockReservation> findLongRunningReservations(
-            @Param("cutoffDate") LocalDateTime cutoffDate,
+           "ORDER BY sr.expiresAt ASC")
+    List<StockReservation> findReservationsNeedingRenewal(
+            @Param("now") LocalDateTime now,
+            @Param("renewalThreshold") LocalDateTime renewalThreshold,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find released reservations within a date range.
+     */
+    @Query("SELECT sr FROM StockReservation sr " +
+           "WHERE sr.status = 'RELEASED' " +
+           "AND sr.releasedAt BETWEEN :startDate AND :endDate " +
+           "AND sr.tenantId = :tenantId " +
+           "ORDER BY sr.releasedAt DESC")
+    List<StockReservation> findReleasedReservationsByDateRange(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            @Param("tenantId") String tenantId
+    );
+
+    /**
+     * Find cancelled reservations within a date range.
+     */
+    @Query("SELECT sr FROM StockReservation sr " +
+           "WHERE sr.status = 'CANCELLED' " +
+           "AND sr.releasedAt BETWEEN :startDate AND :endDate " +
+           "AND sr.tenantId = :tenantId " +
+           "ORDER BY sr.releasedAt DESC")
+    List<StockReservation> findCancelledReservationsByDateRange(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
             @Param("tenantId") String tenantId
     );
 }

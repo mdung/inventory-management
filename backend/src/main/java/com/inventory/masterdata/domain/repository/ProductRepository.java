@@ -72,8 +72,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
      * Check if product has active orders.
      */
     @Query("SELECT COUNT(so) > 0 FROM SalesOrder so " +
-           "JOIN SalesOrderLine sol ON so.id = sol.salesOrderId " +
-           "WHERE sol.productId = :productId " +
+           "JOIN SalesOrderLine sol ON so.id = sol.salesOrder.id " +
+           "WHERE sol.product.id = :productId " +
            "AND so.tenantId = :tenantId " +
            "AND so.status IN ('PENDING', 'CONFIRMED', 'IN_PROGRESS')")
     boolean hasActiveOrders(@Param("productId") UUID productId, @Param("tenantId") String tenantId);

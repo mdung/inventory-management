@@ -124,6 +124,20 @@ public class SalesOrderLine extends BaseEntity implements TenantAware {
         return unitPrice;
     }
 
+    // Alias method for compatibility
+    public BigDecimal getQuantity() {
+        return orderedQuantity;
+    }
+
+    // Additional getter method for compatibility
+    public BigDecimal getQuantityShipped() {
+        return shippedQuantity;
+    }
+
+    public void setQuantityShipped(BigDecimal quantityShipped) {
+        this.shippedQuantity = quantityShipped;
+    }
+
     @PrePersist
     @PreUpdate
     protected void onUpdate() {
@@ -138,5 +152,18 @@ public class SalesOrderLine extends BaseEntity implements TenantAware {
             lineNumber = 0;
         }
         updateLineTotal();
+    }
+
+    // Custom builder class for compatibility
+    public static class SalesOrderLineBuilder<C extends SalesOrderLine, B extends SalesOrderLineBuilder<C, B>> {
+        // Custom builder method for quantity
+        public B quantity(BigDecimal quantity) {
+            this.orderedQuantity = quantity;
+            return self();
+        }
+
+        protected B self() {
+            return (B) this;
+        }
     }
 }

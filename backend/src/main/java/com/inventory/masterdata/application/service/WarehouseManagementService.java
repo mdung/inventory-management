@@ -33,7 +33,9 @@ public class WarehouseManagementService {
     public Page<WarehouseResponse> searchWarehouses(String name, String status, Pageable pageable, String tenantId) {
         log.debug("Searching warehouses with criteria: name={}, status={} for tenant: {}", name, status, tenantId);
         
-        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(name, status, tenantId, pageable);
+        // Note: status parameter is ignored since Warehouse entity doesn't have a status field
+        // Parameters: (code, name, activeOnly, tenantId, pageable)
+        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(null, name, true, tenantId, pageable);
         
         return warehouses.map(this::mapToWarehouseResponse);
     }

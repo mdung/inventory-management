@@ -71,11 +71,11 @@ public class SalesOrderManagementService {
     }
 
     @Transactional(readOnly = true)
-    public SalesOrderResponse getSalesOrderByOrderNumber(String orderNumber, String tenantId) {
-        log.debug("Getting sales order by order number: {} for tenant: {}", orderNumber, tenantId);
+    public SalesOrderResponse getSalesOrderByOrderNumber(String soNumber, String tenantId) {
+        log.debug("Getting sales order by SO number: {} for tenant: {}", soNumber, tenantId);
         
-        SalesOrder salesOrder = salesOrderRepository.findByOrderNumberAndTenantId(orderNumber, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with order number: " + orderNumber));
+        SalesOrder salesOrder = salesOrderRepository.findBySoNumberAndTenantId(soNumber, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with SO number: " + soNumber));
         
         return mapToSalesOrderResponse(salesOrder);
     }
@@ -86,9 +86,9 @@ public class SalesOrderManagementService {
         
         validateCreateSalesOrderRequest(request);
         
-        // Check if order number already exists
-        if (salesOrderRepository.existsByOrderNumberAndTenantId(request.getOrderNumber(), tenantId)) {
-            throw new BusinessException("Sales order with order number '" + request.getOrderNumber() + "' already exists");
+        // Check if SO number already exists
+        if (salesOrderRepository.existsBySoNumberAndTenantId(request.getSoNumber(), tenantId)) {
+            throw new BusinessException("Sales order with SO number '" + request.getSoNumber() + "' already exists");
         }
         
         // Validate customer exists
@@ -101,12 +101,12 @@ public class SalesOrderManagementService {
         
         // Create sales order
         SalesOrder salesOrder = SalesOrder.builder()
-                .orderNumber(request.getOrderNumber())
+                .soNumber(request.getSoNumber())
                 .customer(customer)
-                .warehouse(warehouse)
-                .orderDate(request.getOrderDate())
-                .expectedShipDate(request.getExpectedShipDate())
-                .status("PENDING")
+                .warehouseId(request.getWarehouseId())
+                .orderDate(request.getOrderDate().atStartOfDay())
+                .expectedShipDate(request.getExpectedShipDate().atStartOfDay())
+                .status(SalesOrder.SalesOrderStatus.DRAFT)
                 .notes(request.getNotes())
                 .tenantId(tenantId)
                 .build();
@@ -146,7 +146,7 @@ public class SalesOrderManagementService {
         validateUpdateSalesOrderRequest(request);
         
         // Update fields
-        salesOrder.setExpectedShipDate(request.getExpectedShipDate());
+        salesOrder.setExpectedShipDate(request.getExpectedShipDate().atStartOfDay());
         salesOrder.setNotes(request.getNotes());
         
         // Update lines if provided
@@ -200,11 +200,11 @@ public class SalesOrderManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
         
         // Validate status transition
-        if (!isValidStatusTransition(salesOrder.getStatus(), status)) {
+        if (!isValidStatusTransition(salesOrder.getStatus().name(), status)) {
             throw new BusinessException("Invalid status transition from " + salesOrder.getStatus() + " to " + status);
         }
         
-        salesOrder.setStatus(status);
+        salesOrder.setStatus(SalesOrder.SalesOrderStatus.valueOf(status));
         salesOrderRepository.save(salesOrder);
         log.info("Sales order status updated successfully to: {}", status);
     }
@@ -217,12 +217,12 @@ public class SalesOrderManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
         
         // Check if order can be shipped
-        if (!"APPROVED".equals(salesOrder.getStatus())) {
+        if (!SalesOrder.SalesOrderStatus.APPROVED.equals(salesOrder.getStatus())) {
             throw new BusinessException("Sales order must be approved before shipping");
         }
         
         // Process each shipped line
-        for (ShipLineRequest lineRequest : request.getLines()) {
+        for (ShipSalesOrderRequest.ShipLineRequest lineRequest : request.getLines()) {
             SalesOrderLine line = salesOrderLineRepository.findByIdAndTenantId(lineRequest.getLineId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Sales order line not found with ID: " + lineRequest.getLineId()));
             
@@ -231,7 +231,7 @@ public class SalesOrderManagementService {
                     line.getProduct().getId(),
                     salesOrder.getWarehouse().getId(),
                     lineRequest.getLocationId(),
-                    MovementType.ISSUE,
+                                         com.inventory.inventory.domain.entity.StockMovement.MovementType.SALES_ORDER,
                     lineRequest.getQuantityShipped(),
                     salesOrder.getOrderNumber(),
                     "SALES_ORDER",
@@ -246,9 +246,9 @@ public class SalesOrderManagementService {
         
         // Update order status
         if (isFullyShipped(salesOrder)) {
-            salesOrder.setStatus("SHIPPED");
+            salesOrder.setStatus(SalesOrder.SalesOrderStatus.FULLY_SHIPPED);
         } else {
-            salesOrder.setStatus("PARTIALLY_SHIPPED");
+            salesOrder.setStatus(SalesOrder.SalesOrderStatus.PARTIALLY_SHIPPED);
         }
         
         salesOrderRepository.save(salesOrder);
@@ -329,8 +329,8 @@ public class SalesOrderManagementService {
     }
 
     private void validateCreateSalesOrderRequest(CreateSalesOrderRequest request) {
-        if (request.getOrderNumber() == null || request.getOrderNumber().trim().isEmpty()) {
-            throw new BusinessException("Order number is required");
+        if (request.getSoNumber() == null || request.getSoNumber().trim().isEmpty()) {
+            throw new BusinessException("SO number is required");
         }
         if (request.getCustomerId() == null) {
             throw new BusinessException("Customer ID is required");
@@ -362,9 +362,9 @@ public class SalesOrderManagementService {
                 .customerName(salesOrder.getCustomer().getName())
                 .warehouseId(salesOrder.getWarehouse().getId())
                 .warehouseName(salesOrder.getWarehouse().getName())
-                .orderDate(salesOrder.getOrderDate())
-                .expectedShipDate(salesOrder.getExpectedShipDate())
-                .status(salesOrder.getStatus())
+                .orderDate(salesOrder.getOrderDate().toLocalDate())
+                .expectedShipDate(salesOrder.getExpectedShipDate().toLocalDate())
+                .status(salesOrder.getStatus().name())
                 .totalAmount(salesOrder.getTotalAmount())
                 .totalQuantity(salesOrder.getTotalQuantity())
                 .notes(salesOrder.getNotes())

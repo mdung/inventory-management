@@ -62,7 +62,7 @@ public class BarcodeController {
         );
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(barcode, "Barcode generated successfully"));
+                .body(ApiResponse.<Barcode>success("Barcode generated successfully", barcode));
     }
 
     /**
@@ -93,7 +93,7 @@ public class BarcodeController {
         );
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(barcode, "Barcode generated successfully with specified format"));
+                .body(ApiResponse.<Barcode>success("Barcode generated successfully with specified format", barcode));
     }
 
     /**
@@ -116,7 +116,7 @@ public class BarcodeController {
                 request.scannedBy()
         );
 
-        return ResponseEntity.ok(ApiResponse.success(null, "Barcode scan recorded successfully"));
+        return ResponseEntity.ok(ApiResponse.<Void>success("Barcode scan recorded successfully", null));
     }
 
     /**
@@ -134,8 +134,8 @@ public class BarcodeController {
 
         boolean isValid = barcodeGenerationService.validateBarcode(barcodeValue, tenantId);
 
-        return ResponseEntity.ok(ApiResponse.success(isValid, 
-                isValid ? "Barcode is valid" : "Barcode is invalid or expired"));
+        return ResponseEntity.ok(ApiResponse.<Boolean>success(
+                isValid ? "Barcode is valid" : "Barcode is invalid or expired", isValid));
     }
 
     /**
@@ -154,10 +154,10 @@ public class BarcodeController {
         var barcodeOpt = barcodeGenerationService.getBarcodeByValue(barcodeValue, tenantId);
         
         if (barcodeOpt.isPresent()) {
-            return ResponseEntity.ok(ApiResponse.success(barcodeOpt.get(), "Barcode found"));
+            return ResponseEntity.ok(ApiResponse.<Barcode>success("Barcode found", barcodeOpt.get()));
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("Barcode not found", "Barcode with value " + barcodeValue + " not found"));
+                    .body(ApiResponse.<Barcode>error("Barcode not found"));
         }
     }
 
@@ -177,8 +177,8 @@ public class BarcodeController {
 
         List<Barcode> barcodes = barcodeGenerationService.getBarcodesForEntity(tenantId, entityType, entityId);
 
-        return ResponseEntity.ok(ApiResponse.success(barcodes, 
-                String.format("Found %d barcodes for entity %s %s", barcodes.size(), entityType, entityId)));
+        return ResponseEntity.ok(ApiResponse.<List<Barcode>>success(
+                String.format("Found %d barcodes for entity %s %s", barcodes.size(), entityType, entityId), barcodes));
     }
 
     /**
@@ -198,11 +198,10 @@ public class BarcodeController {
         var barcodeOpt = barcodeGenerationService.getPrimaryBarcodeForEntity(tenantId, entityType, entityId);
         
         if (barcodeOpt.isPresent()) {
-            return ResponseEntity.ok(ApiResponse.success(barcodeOpt.get(), "Primary barcode found"));
+            return ResponseEntity.ok(ApiResponse.<Barcode>success("Primary barcode found", barcodeOpt.get()));
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("Primary barcode not found", 
-                            "No primary barcode found for entity " + entityType + " " + entityId));
+                    .body(ApiResponse.<Barcode>error("Primary barcode not found"));
         }
     }
 
@@ -221,7 +220,7 @@ public class BarcodeController {
 
         barcodeGenerationService.setPrimaryBarcode(barcodeId, tenantId);
 
-        return ResponseEntity.ok(ApiResponse.success(null, "Barcode set as primary successfully"));
+        return ResponseEntity.ok(ApiResponse.<Void>success("Barcode set as primary successfully", null));
     }
 
     /**
@@ -239,7 +238,7 @@ public class BarcodeController {
 
         barcodeGenerationService.deactivateBarcode(barcodeId, tenantId);
 
-        return ResponseEntity.ok(ApiResponse.success(null, "Barcode deactivated successfully"));
+        return ResponseEntity.ok(ApiResponse.<Void>success("Barcode deactivated successfully", null));
     }
 
     /**
@@ -264,7 +263,7 @@ public class BarcodeController {
                 request.notes()
         );
 
-        return ResponseEntity.ok(ApiResponse.success(null, "Barcode verified successfully"));
+        return ResponseEntity.ok(ApiResponse.<Void>success("Barcode verified successfully", null));
     }
 
     /**
@@ -290,8 +289,8 @@ public class BarcodeController {
         Page<Barcode> barcodes = barcodeGenerationService.searchBarcodes(
                 tenantId, entityType, barcodeType, barcodeFormat, isActive, isVerified, searchTerm, pageable);
 
-        return ResponseEntity.ok(ApiResponse.success(barcodes, 
-                String.format("Found %d barcodes matching criteria", barcodes.getTotalElements())));
+        return ResponseEntity.ok(ApiResponse.<Page<Barcode>>success(
+                String.format("Found %d barcodes matching criteria", barcodes.getTotalElements()), barcodes));
     }
 
     /**
@@ -308,7 +307,8 @@ public class BarcodeController {
 
         var statistics = barcodeGenerationService.getBarcodeStatistics(tenantId);
 
-        return ResponseEntity.ok(ApiResponse.success(statistics, "Barcode statistics retrieved successfully"));
+        return ResponseEntity.ok(ApiResponse.<BarcodeGenerationService.BarcodeStatistics>success(
+                "Barcode statistics retrieved successfully", statistics));
     }
 
     /**
@@ -328,8 +328,8 @@ public class BarcodeController {
         Page<Barcode> barcodes = barcodeGenerationService.searchBarcodes(
                 tenantId, null, null, null, null, null, null, pageable);
 
-        return ResponseEntity.ok(ApiResponse.success(barcodes, 
-                String.format("Retrieved %d barcodes", barcodes.getTotalElements())));
+        return ResponseEntity.ok(ApiResponse.<Page<Barcode>>success(
+                String.format("Retrieved %d barcodes", barcodes.getTotalElements()), barcodes));
     }
 
     /**
@@ -350,10 +350,10 @@ public class BarcodeController {
         var barcodeOpt = barcodeGenerationService.getBarcodeByValue(barcodeId.toString(), tenantId);
         
         if (barcodeOpt.isPresent()) {
-            return ResponseEntity.ok(ApiResponse.success(barcodeOpt.get(), "Barcode found"));
+            return ResponseEntity.ok(ApiResponse.<Barcode>success("Barcode found", barcodeOpt.get()));
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("Barcode not found", "Barcode with ID " + barcodeId + " not found"));
+                    .body(ApiResponse.<Barcode>error("Barcode not found"));
         }
     }
 

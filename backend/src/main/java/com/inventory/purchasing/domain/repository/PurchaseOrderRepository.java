@@ -18,9 +18,9 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
 
     Optional<PurchaseOrder> findByIdAndTenantId(UUID id, String tenantId);
 
-    Optional<PurchaseOrder> findByOrderNumberAndTenantId(String orderNumber, String tenantId);
+    Optional<PurchaseOrder> findByPoNumberAndTenantId(String poNumber, String tenantId);
 
-    boolean existsByOrderNumberAndTenantId(String orderNumber, String tenantId);
+    boolean existsByPoNumberAndTenantId(String poNumber, String tenantId);
 
     List<PurchaseOrder> findBySupplierIdAndTenantId(UUID supplierId, String tenantId);
 
@@ -31,14 +31,14 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
            "(:status IS NULL OR po.status = :status) AND " +
            "(:dateFrom IS NULL OR po.orderDate >= :dateFrom) AND " +
            "(:dateTo IS NULL OR po.orderDate <= :dateTo) AND " +
-           "(:orderNumber IS NULL OR po.orderNumber LIKE %:orderNumber%) AND " +
+           "(:poNumber IS NULL OR po.poNumber LIKE %:poNumber%) AND " +
            "po.tenantId = :tenantId")
     Page<PurchaseOrder> findBySearchCriteria(
             @Param("supplierId") UUID supplierId,
             @Param("status") String status,
             @Param("dateFrom") LocalDate dateFrom,
             @Param("dateTo") LocalDate dateTo,
-            @Param("orderNumber") String orderNumber,
+            @Param("poNumber") String poNumber,
             @Param("tenantId") String tenantId,
             Pageable pageable
     );

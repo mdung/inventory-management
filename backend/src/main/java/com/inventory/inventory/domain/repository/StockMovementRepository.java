@@ -23,26 +23,30 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     /**
      * Find movements by stock item ID.
      */
+    @Query("SELECT sm FROM StockMovement sm WHERE sm.tenantId = :tenantId AND sm.product.id IN (SELECT si.product.id FROM StockItem si WHERE si.id = :stockItemId) ORDER BY sm.movementDate DESC")
     List<StockMovement> findByStockItemIdAndTenantIdOrderByMovementDateDesc(
-            UUID stockItemId, String tenantId);
+            @Param("stockItemId") UUID stockItemId, @Param("tenantId") String tenantId);
 
     /**
      * Find movements by product ID.
      */
+    @Query("SELECT sm FROM StockMovement sm WHERE sm.product.id = :productId AND sm.tenantId = :tenantId ORDER BY sm.movementDate DESC")
     List<StockMovement> findByProductIdAndTenantIdOrderByMovementDateDesc(
-            UUID productId, String tenantId);
+            @Param("productId") UUID productId, @Param("tenantId") String tenantId);
 
     /**
      * Find movements by warehouse ID.
      */
+    @Query("SELECT sm FROM StockMovement sm WHERE sm.warehouse.id = :warehouseId AND sm.tenantId = :tenantId ORDER BY sm.movementDate DESC")
     List<StockMovement> findByWarehouseIdAndTenantIdOrderByMovementDateDesc(
-            UUID warehouseId, String tenantId);
+            @Param("warehouseId") UUID warehouseId, @Param("tenantId") String tenantId);
 
     /**
      * Find movements by location ID.
      */
+    @Query("SELECT sm FROM StockMovement sm WHERE sm.toLocation.id = :locationId AND sm.tenantId = :tenantId ORDER BY sm.movementDate DESC")
     List<StockMovement> findByLocationIdAndTenantIdOrderByMovementDateDesc(
-            UUID locationId, String tenantId);
+            @Param("locationId") UUID locationId, @Param("tenantId") String tenantId);
 
     /**
      * Find movements by movement type.
@@ -53,8 +57,9 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     /**
      * Find movements by reference type and reference ID.
      */
+    @Query("SELECT sm FROM StockMovement sm WHERE sm.referenceType = :referenceType AND sm.referenceId = :referenceId AND sm.tenantId = :tenantId")
     List<StockMovement> findByReferenceTypeAndReferenceIdAndTenantId(
-            String referenceType, UUID referenceId, String tenantId);
+            @Param("referenceType") String referenceType, @Param("referenceId") UUID referenceId, @Param("tenantId") String tenantId);
 
     /**
      * Find movements within a date range.
@@ -68,7 +73,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     @Query("SELECT sm FROM StockMovement sm " +
            "WHERE sm.product.id = :productId " +
            "AND sm.warehouse.id = :warehouseId " +
-           "AND sm.location.id = :locationId " +
+           "AND sm.toLocation.id = :locationId " +
            "AND sm.tenantId = :tenantId " +
            "AND sm.movementDate BETWEEN :startDate AND :endDate " +
            "ORDER BY sm.movementDate DESC")
@@ -85,13 +90,12 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
      * Find recent receipt movements for a stock item (used for costing calculations).
      */
     @Query("SELECT sm FROM StockMovement sm " +
-           "WHERE sm.stockItem.id = :stockItemId " +
+           "WHERE sm.product.id IN (SELECT si.product.id FROM StockItem si WHERE si.id = :stockItemId) " +
            "AND sm.movementType IN ('RECEIPT', 'RETURN_FROM_CUSTOMER', 'TRANSFER_IN') " +
            "AND sm.tenantId = :tenantId " +
            "ORDER BY sm.movementDate DESC")
     List<StockMovement> findRecentReceiptsByStockItemId(
             @Param("stockItemId") UUID stockItemId,
-            @Param("limit") int limit,
             @Param("tenantId") String tenantId
     );
 
@@ -101,7 +105,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     @Query("SELECT sm FROM StockMovement sm " +
            "WHERE sm.product.id = :productId " +
            "AND sm.warehouse.id = :warehouseId " +
-           "AND sm.location.id = :locationId " +
+           "AND sm.toLocation.id = :locationId " +
            "AND sm.movementType IN ('RECEIPT', 'RETURN_FROM_CUSTOMER', 'TRANSFER_IN') " +
            "AND sm.tenantId = :tenantId " +
            "ORDER BY sm.movementDate ASC")
@@ -118,7 +122,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     @Query("SELECT sm FROM StockMovement sm " +
            "WHERE (:productId IS NULL OR sm.product.id = :productId) " +
            "AND (:warehouseId IS NULL OR sm.warehouse.id = :warehouseId) " +
-           "AND (:locationId IS NULL OR sm.location.id = :locationId) " +
+           "AND (:locationId IS NULL OR sm.toLocation.id = :locationId) " +
            "AND (:movementType IS NULL OR sm.movementType = :movementType) " +
            "AND (:startDate IS NULL OR sm.movementDate >= :startDate) " +
            "AND (:endDate IS NULL OR sm.movementDate <= :endDate) " +
@@ -161,7 +165,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     @Query("SELECT sm FROM StockMovement sm " +
            "WHERE sm.tenantId = :tenantId " +
            "AND (LOWER(sm.notes) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
-           "OR LOWER(sm.reference) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
+           "OR LOWER(CONCAT(COALESCE(sm.referenceType,''), ':', COALESCE(CAST(sm.referenceId as string),''))) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
            "ORDER BY sm.movementDate DESC")
     List<StockMovement> findBySearchTerm(
             @Param("searchTerm") String searchTerm,

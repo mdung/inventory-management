@@ -36,7 +36,7 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
      * Check if warehouse has active orders.
      */
     @Query("SELECT COUNT(po) > 0 FROM PurchaseOrder po " +
-           "WHERE po.warehouseId = :warehouseId " +
+           "WHERE po.deliveryWarehouseId = :warehouseId " +
            "AND po.tenantId = :tenantId " +
            "AND po.status IN ('PENDING', 'APPROVED', 'PARTIALLY_RECEIVED')")
     boolean hasActiveOrders(@Param("warehouseId") UUID warehouseId, @Param("tenantId") String tenantId);
@@ -47,13 +47,11 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
     @Query("SELECT w FROM Warehouse w WHERE " +
            "(:code IS NULL OR LOWER(w.code) LIKE LOWER(CONCAT('%', :code, '%'))) AND " +
            "(:name IS NULL OR LOWER(w.name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
-           "(:status IS NULL OR w.status = :status) AND " +
            "(:activeOnly IS NULL OR (:activeOnly = true AND w.isActive = true)) AND " +
            "w.tenantId = :tenantId")
     Page<Warehouse> findBySearchCriteria(
             @Param("code") String code,
             @Param("name") String name,
-            @Param("status") String status,
             @Param("activeOnly") Boolean activeOnly,
             @Param("tenantId") String tenantId,
             Pageable pageable

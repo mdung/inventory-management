@@ -86,7 +86,7 @@ public class UserManagementService {
             user.setEmail(request.email());
         }
         if (request.status() != null) {
-            user.setStatus(request.status());
+            user.setStatus(UserStatus.valueOf(request.status()));
         }
 
         // Update roles if specified
@@ -174,7 +174,7 @@ public class UserManagementService {
             .email(user.getEmail())
             .firstName(user.getFirstName())
             .lastName(user.getLastName())
-            .status(user.getStatus())
+            .status(user.getStatus().name())
             .lastLoginAt(user.getLastLoginAt())
             .mustChangePassword(user.getMustChangePassword())
             .twoFactorEnabled(user.getTwoFactorEnabled())
