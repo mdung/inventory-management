@@ -6,23 +6,46 @@
 -- SALES ORDERS
 -- =============================================================================
 
--- Sales order status
-CREATE TYPE so_status AS ENUM (
-    'DRAFT',
-    'CONFIRMED',
-    'ALLOCATED',
-    'PICKING',
-    'PICKED',
-    'PACKING',
-    'PACKED',
-    'SHIPPED',
-    'DELIVERED',
-    'CANCELLED',
-    'RETURNED'
-);
+-- Sales order status enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'so_status' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.so_status AS ENUM (
+        'DRAFT','CONFIRMED','ALLOCATED','PICKING','PICKED',
+        'PACKING','PACKED','SHIPPED','DELIVERED','CANCELLED','RETURNED'
+      )
+    $sql$;
+  END IF;
 
--- Sales orders table
-CREATE TABLE sales_orders (
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'DRAFT','CONFIRMED','ALLOCATED','PICKING','PICKED',
+    'PACKING','PACKED','SHIPPED','DELIVERED','CANCELLED','RETURNED'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'so_status'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.so_status ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Sales orders table (idempotent)
+CREATE TABLE IF NOT EXISTS public.sales_orders (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     so_number VARCHAR(50) NOT NULL,
@@ -50,12 +73,24 @@ CREATE TABLE sales_orders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, so_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Sales order lines
-CREATE TABLE sales_order_lines (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_sales_orders_tenant_so_number'
+  ) THEN
+    ALTER TABLE public.sales_orders
+      ADD CONSTRAINT uq_sales_orders_tenant_so_number
+      UNIQUE (tenant_id, so_number);
+  END IF;
+END $$;
+
+-- Sales order lines (idempotent)
+CREATE TABLE IF NOT EXISTS public.sales_order_lines (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sales_order_id UUID NOT NULL REFERENCES sales_orders(id) ON DELETE CASCADE,
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -77,32 +112,100 @@ CREATE TABLE sales_order_lines (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(sales_order_id, line_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
+
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_sales_order_lines_so_line_number'
+  ) THEN
+    ALTER TABLE public.sales_order_lines
+      ADD CONSTRAINT uq_sales_order_lines_so_line_number
+      UNIQUE (sales_order_id, line_number);
+  END IF;
+END $$;
 
 -- =============================================================================
 -- PICK TASKS
 -- =============================================================================
 
--- Pick task status
-CREATE TYPE pick_task_status AS ENUM (
-    'DRAFT',
-    'ASSIGNED',
-    'IN_PROGRESS',
-    'COMPLETED',
-    'CANCELLED'
-);
+-- Pick task status enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'pick_task_status' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.pick_task_status AS ENUM (
+        'DRAFT','ASSIGNED','IN_PROGRESS','COMPLETED','CANCELLED'
+      )
+    $sql$;
+  END IF;
 
--- Pick task types
-CREATE TYPE pick_task_type AS ENUM (
-    'SINGLE_ORDER',
-    'WAVE_PICKING',
-    'BATCH_PICKING'
-);
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'DRAFT','ASSIGNED','IN_PROGRESS','COMPLETED','CANCELLED'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'pick_task_status'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.pick_task_status ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
 
--- Pick tasks table
-CREATE TABLE pick_tasks (
+-- Pick task types enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'pick_task_type' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.pick_task_type AS ENUM (
+        'SINGLE_ORDER','WAVE_PICKING','BATCH_PICKING'
+      )
+    $sql$;
+  END IF;
+
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'SINGLE_ORDER','WAVE_PICKING','BATCH_PICKING'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'pick_task_type'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.pick_task_type ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Pick tasks table (idempotent)
+CREATE TABLE IF NOT EXISTS public.pick_tasks (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     pick_task_number VARCHAR(50) NOT NULL,
@@ -121,12 +224,24 @@ CREATE TABLE pick_tasks (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, pick_task_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Pick task lines
-CREATE TABLE pick_task_lines (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pick_tasks_tenant_pick_number'
+  ) THEN
+    ALTER TABLE public.pick_tasks
+      ADD CONSTRAINT uq_pick_tasks_tenant_pick_number
+      UNIQUE (tenant_id, pick_task_number);
+  END IF;
+END $$;
+
+-- Pick task lines (idempotent)
+CREATE TABLE IF NOT EXISTS public.pick_task_lines (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pick_task_id UUID NOT NULL REFERENCES pick_tasks(id) ON DELETE CASCADE,
     sales_order_line_id UUID NOT NULL REFERENCES sales_order_lines(id),
@@ -152,12 +267,24 @@ CREATE TABLE pick_task_lines (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(pick_task_id, line_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Pick waves (for multiple orders)
-CREATE TABLE pick_waves (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pick_task_lines_task_line_number'
+  ) THEN
+    ALTER TABLE public.pick_task_lines
+      ADD CONSTRAINT uq_pick_task_lines_task_line_number
+      UNIQUE (pick_task_id, line_number);
+  END IF;
+END $$;
+
+-- Pick waves (for multiple orders) (idempotent)
+CREATE TABLE IF NOT EXISTS public.pick_waves (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     wave_number VARCHAR(50) NOT NULL,
@@ -172,12 +299,24 @@ CREATE TABLE pick_waves (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, wave_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Pick wave orders
-CREATE TABLE pick_wave_orders (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pick_waves_tenant_wave_number'
+  ) THEN
+    ALTER TABLE public.pick_waves
+      ADD CONSTRAINT uq_pick_waves_tenant_wave_number
+      UNIQUE (tenant_id, wave_number);
+  END IF;
+END $$;
+
+-- Pick wave orders (idempotent)
+CREATE TABLE IF NOT EXISTS public.pick_wave_orders (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pick_wave_id UUID NOT NULL REFERENCES pick_waves(id) ON DELETE CASCADE,
     sales_order_id UUID NOT NULL REFERENCES sales_orders(id),
@@ -187,24 +326,64 @@ CREATE TABLE pick_wave_orders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(pick_wave_id, sales_order_id)
+    version INTEGER NOT NULL DEFAULT 1
 );
+
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pick_wave_orders_wave_so'
+  ) THEN
+    ALTER TABLE public.pick_wave_orders
+      ADD CONSTRAINT uq_pick_wave_orders_wave_so
+      UNIQUE (pick_wave_id, sales_order_id);
+  END IF;
+END $$;
 
 -- =============================================================================
 -- PACKING & SHIPPING
 -- =============================================================================
 
--- Pack status
-CREATE TYPE pack_status AS ENUM (
-    'DRAFT',
-    'IN_PROGRESS',
-    'COMPLETED',
-    'CANCELLED'
-);
+-- Pack status enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'pack_status' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.pack_status AS ENUM (
+        'DRAFT','IN_PROGRESS','COMPLETED','CANCELLED'
+      )
+    $sql$;
+  END IF;
 
--- Pack operations table
-CREATE TABLE pack_operations (
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'DRAFT','IN_PROGRESS','COMPLETED','CANCELLED'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'pack_status'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.pack_status ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Pack operations table (idempotent)
+CREATE TABLE IF NOT EXISTS public.pack_operations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     pack_number VARCHAR(50) NOT NULL,
@@ -222,12 +401,24 @@ CREATE TABLE pack_operations (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, pack_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Pack packages
-CREATE TABLE pack_packages (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pack_operations_tenant_pack_number'
+  ) THEN
+    ALTER TABLE public.pack_operations
+      ADD CONSTRAINT uq_pack_operations_tenant_pack_number
+      UNIQUE (tenant_id, pack_number);
+  END IF;
+END $$;
+
+-- Pack packages (idempotent)
+CREATE TABLE IF NOT EXISTS public.pack_packages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pack_operation_id UUID NOT NULL REFERENCES pack_operations(id) ON DELETE CASCADE,
     package_number VARCHAR(50) NOT NULL,
@@ -244,12 +435,24 @@ CREATE TABLE pack_packages (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(pack_operation_id, package_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Pack package contents
-CREATE TABLE pack_package_contents (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_pack_packages_op_package_number'
+  ) THEN
+    ALTER TABLE public.pack_packages
+      ADD CONSTRAINT uq_pack_packages_op_package_number
+      UNIQUE (pack_operation_id, package_number);
+  END IF;
+END $$;
+
+-- Pack package contents (idempotent)
+CREATE TABLE IF NOT EXISTS public.pack_package_contents (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pack_package_id UUID NOT NULL REFERENCES pack_packages(id) ON DELETE CASCADE,
     sales_order_line_id UUID NOT NULL REFERENCES sales_order_lines(id),
@@ -266,8 +469,8 @@ CREATE TABLE pack_package_contents (
     version INTEGER NOT NULL DEFAULT 1
 );
 
--- Shipping table
-CREATE TABLE shipping (
+-- Shipping table (idempotent)
+CREATE TABLE IF NOT EXISTS public.shipping (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     shipment_number VARCHAR(50) NOT NULL,
@@ -288,39 +491,102 @@ CREATE TABLE shipping (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, shipment_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
+
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_shipping_tenant_shipment_number'
+  ) THEN
+    ALTER TABLE public.shipping
+      ADD CONSTRAINT uq_shipping_tenant_shipment_number
+      UNIQUE (tenant_id, shipment_number);
+  END IF;
+END $$;
 
 -- =============================================================================
 -- CUSTOMER RETURNS (RMA)
 -- =============================================================================
 
--- RMA status
-CREATE TYPE rma_status AS ENUM (
-    'DRAFT',
-    'SUBMITTED',
-    'APPROVED',
-    'RECEIVED',
-    'PROCESSED',
-    'COMPLETED',
-    'CANCELLED'
-);
+-- RMA status enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'rma_status' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.rma_status AS ENUM (
+        'DRAFT','SUBMITTED','APPROVED','RECEIVED','PROCESSED','COMPLETED','CANCELLED'
+      )
+    $sql$;
+  END IF;
 
--- Return reason
-CREATE TYPE return_reason AS ENUM (
-    'DEFECTIVE',
-    'WRONG_ITEM',
-    'DAMAGED_IN_TRANSIT',
-    'NOT_AS_DESCRIBED',
-    'SIZE_ISSUE',
-    'QUALITY_ISSUE',
-    'CUSTOMER_CHANGE_MIND',
-    'OTHER'
-);
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'DRAFT','SUBMITTED','APPROVED','RECEIVED','PROCESSED','COMPLETED','CANCELLED'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'rma_status'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.rma_status ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
 
--- Customer returns table
-CREATE TABLE customer_returns (
+-- Return reason enum (idempotent, version-safe)
+DO $$
+DECLARE v text;
+BEGIN
+  -- Create the enum if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE t.typname = 'return_reason' AND n.nspname = 'public'
+  ) THEN
+    EXECUTE $sql$
+      CREATE TYPE public.return_reason AS ENUM (
+        'DEFECTIVE','WRONG_ITEM','DAMAGED_IN_TRANSIT','NOT_AS_DESCRIBED',
+        'SIZE_ISSUE','QUALITY_ISSUE','CUSTOMER_CHANGE_MIND','OTHER'
+      )
+    $sql$;
+  END IF;
+
+  -- Ensure all labels exist (in case the type already existed)
+  FOREACH v IN ARRAY ARRAY[
+    'DEFECTIVE','WRONG_ITEM','DAMAGED_IN_TRANSIT','NOT_AS_DESCRIBED',
+    'SIZE_ISSUE','QUALITY_ISSUE','CUSTOMER_CHANGE_MIND','OTHER'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'return_reason'
+        AND n.nspname = 'public'
+        AND e.enumlabel = v
+    ) THEN
+      EXECUTE format('ALTER TYPE public.return_reason ADD VALUE %L', v);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Customer returns table (idempotent)
+CREATE TABLE IF NOT EXISTS public.customer_returns (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     rma_number VARCHAR(50) NOT NULL,
@@ -340,12 +606,24 @@ CREATE TABLE customer_returns (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(tenant_id, rma_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
 
--- Customer return lines
-CREATE TABLE customer_return_lines (
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_customer_returns_tenant_rma_number'
+  ) THEN
+    ALTER TABLE public.customer_returns
+      ADD CONSTRAINT uq_customer_returns_tenant_rma_number
+      UNIQUE (tenant_id, rma_number);
+  END IF;
+END $$;
+
+-- Customer return lines (idempotent)
+CREATE TABLE IF NOT EXISTS public.customer_return_lines (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     customer_return_id UUID NOT NULL REFERENCES customer_returns(id) ON DELETE CASCADE,
     sales_order_line_id UUID NOT NULL REFERENCES sales_order_lines(id),
@@ -364,137 +642,161 @@ CREATE TABLE customer_return_lines (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_by UUID REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    version INTEGER NOT NULL DEFAULT 1,
-    UNIQUE(customer_return_id, line_number)
+    version INTEGER NOT NULL DEFAULT 1
 );
+
+-- Ensure unique constraint exists
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'uq_customer_return_lines_return_line_number'
+  ) THEN
+    ALTER TABLE public.customer_return_lines
+      ADD CONSTRAINT uq_customer_return_lines_return_line_number
+      UNIQUE (customer_return_id, line_number);
+  END IF;
+END $$;
 
 -- =============================================================================
 -- INDEXES
 -- =============================================================================
 
--- Sales order indexes
-CREATE INDEX idx_sales_orders_tenant_id ON sales_orders(tenant_id);
-CREATE INDEX idx_sales_orders_so_number ON sales_orders(so_number);
-CREATE INDEX idx_sales_orders_customer_id ON sales_orders(customer_id);
-CREATE INDEX idx_sales_orders_status ON sales_orders(status);
-CREATE INDEX idx_sales_orders_order_date ON sales_orders(order_date);
-CREATE INDEX idx_sales_orders_delivery_date ON sales_orders(required_delivery_date);
-CREATE INDEX idx_sales_orders_priority ON sales_orders(priority);
+-- Sales order indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_sales_orders_tenant_id ON public.sales_orders(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_so_number ON public.sales_orders(so_number);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_customer_id ON public.sales_orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_status ON public.sales_orders(status);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_order_date ON public.sales_orders(order_date);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_delivery_date ON public.sales_orders(required_delivery_date);
+CREATE INDEX IF NOT EXISTS idx_sales_orders_priority ON public.sales_orders(priority);
 
--- Sales order line indexes
-CREATE INDEX idx_sales_order_lines_so_id ON sales_order_lines(sales_order_id);
-CREATE INDEX idx_sales_order_lines_product_id ON sales_order_lines(product_id);
-CREATE INDEX idx_sales_order_lines_line_number ON sales_order_lines(sales_order_id, line_number);
+-- Sales order line indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_sales_order_lines_so_id ON public.sales_order_lines(sales_order_id);
+CREATE INDEX IF NOT EXISTS idx_sales_order_lines_product_id ON public.sales_order_lines(product_id);
+CREATE INDEX IF NOT EXISTS idx_sales_order_lines_line_number ON public.sales_order_lines(sales_order_id, line_number);
 
--- Pick task indexes
-CREATE INDEX idx_pick_tasks_tenant_id ON pick_tasks(tenant_id);
-CREATE INDEX idx_pick_tasks_pick_number ON pick_tasks(pick_task_number);
-CREATE INDEX idx_pick_tasks_warehouse_id ON pick_tasks(warehouse_id);
-CREATE INDEX idx_pick_tasks_assigned_to ON pick_tasks(assigned_to);
-CREATE INDEX idx_pick_tasks_status ON pick_tasks(status);
-CREATE INDEX idx_pick_tasks_type ON pick_tasks(pick_task_type);
+-- Pick task indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_tenant_id ON public.pick_tasks(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_pick_number ON public.pick_tasks(pick_task_number);
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_warehouse_id ON public.pick_tasks(warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_assigned_to ON public.pick_tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_status ON public.pick_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_pick_tasks_type ON public.pick_tasks(pick_task_type);
 
--- Pick task line indexes
-CREATE INDEX idx_pick_task_lines_task_id ON pick_task_lines(pick_task_id);
-CREATE INDEX idx_pick_task_lines_so_line_id ON pick_task_lines(sales_order_line_id);
-CREATE INDEX idx_pick_task_lines_product_id ON pick_task_lines(product_id);
-CREATE INDEX idx_pick_task_lines_line_number ON pick_task_lines(pick_task_id, line_number);
+-- Pick task line indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pick_task_lines_task_id ON public.pick_task_lines(pick_task_id);
+CREATE INDEX IF NOT EXISTS idx_pick_task_lines_so_line_id ON public.pick_task_lines(sales_order_line_id);
+CREATE INDEX IF NOT EXISTS idx_pick_task_lines_product_id ON public.pick_task_lines(product_id);
+CREATE INDEX IF NOT EXISTS idx_pick_task_lines_line_number ON public.pick_task_lines(pick_task_id, line_number);
 
--- Pick wave indexes
-CREATE INDEX idx_pick_waves_tenant_id ON pick_waves(tenant_id);
-CREATE INDEX idx_pick_waves_wave_number ON pick_waves(wave_number);
-CREATE INDEX idx_pick_waves_warehouse_id ON pick_waves(warehouse_id);
-CREATE INDEX idx_pick_waves_status ON pick_waves(status);
-CREATE INDEX idx_pick_waves_date ON pick_waves(wave_date);
+-- Pick wave indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pick_waves_tenant_id ON public.pick_waves(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pick_waves_wave_number ON public.pick_waves(wave_number);
+CREATE INDEX IF NOT EXISTS idx_pick_waves_warehouse_id ON public.pick_waves(warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_pick_waves_status ON public.pick_waves(status);
+CREATE INDEX IF NOT EXISTS idx_pick_waves_date ON public.pick_waves(wave_date);
 
--- Pick wave order indexes
-CREATE INDEX idx_pick_wave_orders_wave_id ON pick_wave_orders(pick_wave_id);
-CREATE INDEX idx_pick_wave_orders_so_id ON pick_wave_orders(sales_order_id);
+-- Pick wave order indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pick_wave_orders_wave_id ON public.pick_wave_orders(pick_wave_id);
+CREATE INDEX IF NOT EXISTS idx_pick_wave_orders_so_id ON public.pick_wave_orders(sales_order_id);
 
--- Pack operation indexes
-CREATE INDEX idx_pack_operations_tenant_id ON pack_operations(tenant_id);
-CREATE INDEX idx_pack_operations_pack_number ON pack_operations(pack_number);
-CREATE INDEX idx_pack_operations_so_id ON pack_operations(sales_order_id);
-CREATE INDEX idx_pack_operations_warehouse_id ON pack_operations(warehouse_id);
-CREATE INDEX idx_pack_operations_status ON pack_operations(status);
+-- Pack operation indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pack_operations_tenant_id ON public.pack_operations(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pack_operations_pack_number ON public.pack_operations(pack_number);
+CREATE INDEX IF NOT EXISTS idx_pack_operations_so_id ON public.pack_operations(sales_order_id);
+CREATE INDEX IF NOT EXISTS idx_pack_operations_warehouse_id ON public.pack_operations(warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_pack_operations_status ON public.pack_operations(status);
 
--- Pack package indexes
-CREATE INDEX idx_pack_packages_pack_op_id ON pack_packages(pack_operation_id);
-CREATE INDEX idx_pack_packages_package_number ON pack_packages(pack_operation_id, package_number);
-CREATE INDEX idx_pack_packages_tracking ON pack_packages(tracking_number);
+-- Pack package indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pack_packages_pack_op_id ON public.pack_packages(pack_operation_id);
+CREATE INDEX IF NOT EXISTS idx_pack_packages_package_number ON public.pack_packages(pack_operation_id, package_number);
+CREATE INDEX IF NOT EXISTS idx_pack_packages_tracking ON public.pack_packages(tracking_number);
 
--- Pack package content indexes
-CREATE INDEX idx_pack_package_contents_package_id ON pack_package_contents(pack_package_id);
-CREATE INDEX idx_pack_package_contents_so_line_id ON pack_package_contents(sales_order_line_id);
+-- Pack package content indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_pack_package_contents_package_id ON public.pack_package_contents(pack_package_id);
+CREATE INDEX IF NOT EXISTS idx_pack_package_contents_so_line_id ON public.pack_package_contents(sales_order_line_id);
 
--- Shipping indexes
-CREATE INDEX idx_shipping_tenant_id ON shipping(tenant_id);
-CREATE INDEX idx_shipping_shipment_number ON shipping(shipment_number);
-CREATE INDEX idx_shipping_pack_op_id ON shipping(pack_operation_id);
-CREATE INDEX idx_shipping_so_id ON shipping(sales_order_id);
-CREATE INDEX idx_shipping_tracking ON shipping(tracking_number);
-CREATE INDEX idx_shipping_carrier ON shipping(carrier_code);
+-- Shipping indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_shipping_tenant_id ON public.shipping(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_shipping_shipment_number ON public.shipping(shipment_number);
+CREATE INDEX IF NOT EXISTS idx_shipping_pack_op_id ON public.shipping(pack_operation_id);
+CREATE INDEX IF NOT EXISTS idx_shipping_so_id ON public.shipping(sales_order_id);
+CREATE INDEX IF NOT EXISTS idx_shipping_tracking ON public.shipping(tracking_number);
+CREATE INDEX IF NOT EXISTS idx_shipping_carrier ON public.shipping(carrier_code);
 
--- Customer return indexes
-CREATE INDEX idx_customer_returns_tenant_id ON customer_returns(tenant_id);
-CREATE INDEX idx_customer_returns_rma_number ON customer_returns(rma_number);
-CREATE INDEX idx_customer_returns_so_id ON customer_returns(sales_order_id);
-CREATE INDEX idx_customer_returns_customer_id ON customer_returns(customer_id);
-CREATE INDEX idx_customer_returns_status ON customer_returns(status);
-CREATE INDEX idx_customer_returns_reason ON customer_returns(return_reason);
+-- Customer return indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_customer_returns_tenant_id ON public.customer_returns(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_customer_returns_rma_number ON public.customer_returns(rma_number);
+CREATE INDEX IF NOT EXISTS idx_customer_returns_so_id ON public.customer_returns(sales_order_id);
+CREATE INDEX IF NOT EXISTS idx_customer_returns_customer_id ON public.customer_returns(customer_id);
+CREATE INDEX IF NOT EXISTS idx_customer_returns_status ON public.customer_returns(status);
+CREATE INDEX IF NOT EXISTS idx_customer_returns_reason ON public.customer_returns(return_reason);
 
--- Customer return line indexes
-CREATE INDEX idx_customer_return_lines_return_id ON customer_return_lines(customer_return_id);
-CREATE INDEX idx_customer_return_lines_so_line_id ON customer_return_lines(sales_order_line_id);
-CREATE INDEX idx_customer_return_lines_line_number ON customer_return_lines(customer_return_id, line_number);
+-- Customer return line indexes (idempotent)
+CREATE INDEX IF NOT EXISTS idx_customer_return_lines_return_id ON public.customer_return_lines(customer_return_id);
+CREATE INDEX IF NOT EXISTS idx_customer_return_lines_so_line_id ON public.customer_return_lines(sales_order_line_id);
+CREATE INDEX IF NOT EXISTS idx_customer_return_lines_line_number ON public.customer_return_lines(customer_return_id, line_number);
 
 -- =============================================================================
 -- TRIGGERS
 -- =============================================================================
 
--- Create triggers for updated_at columns
-CREATE TRIGGER update_sales_orders_updated_at BEFORE UPDATE ON sales_orders
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+-- Create triggers for updated_at columns (idempotent)
+DROP TRIGGER IF EXISTS update_sales_orders_updated_at ON public.sales_orders;
+CREATE TRIGGER update_sales_orders_updated_at BEFORE UPDATE ON public.sales_orders
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_sales_order_lines_updated_at BEFORE UPDATE ON sales_order_lines
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_sales_order_lines_updated_at ON public.sales_order_lines;
+CREATE TRIGGER update_sales_order_lines_updated_at BEFORE UPDATE ON public.sales_order_lines
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pick_tasks_updated_at BEFORE UPDATE ON pick_tasks
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pick_tasks_updated_at ON public.pick_tasks;
+CREATE TRIGGER update_pick_tasks_updated_at BEFORE UPDATE ON public.pick_tasks
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pick_task_lines_updated_at BEFORE UPDATE ON pick_task_lines
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pick_task_lines_updated_at ON public.pick_task_lines;
+CREATE TRIGGER update_pick_task_lines_updated_at BEFORE UPDATE ON public.pick_task_lines
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pick_waves_updated_at BEFORE UPDATE ON pick_waves
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pick_waves_updated_at ON public.pick_waves;
+CREATE TRIGGER update_pick_waves_updated_at BEFORE UPDATE ON public.pick_waves
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pick_wave_orders_updated_at BEFORE UPDATE ON pick_wave_orders
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pick_wave_orders_updated_at ON public.pick_wave_orders;
+CREATE TRIGGER update_pick_wave_orders_updated_at BEFORE UPDATE ON public.pick_wave_orders
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pack_operations_updated_at BEFORE UPDATE ON pack_operations
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pack_operations_updated_at ON public.pack_operations;
+CREATE TRIGGER update_pack_operations_updated_at BEFORE UPDATE ON public.pack_operations
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pack_packages_updated_at BEFORE UPDATE ON pack_packages
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pack_packages_updated_at ON public.pack_packages;
+CREATE TRIGGER update_pack_packages_updated_at BEFORE UPDATE ON public.pack_packages
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_pack_package_contents_updated_at BEFORE UPDATE ON pack_package_contents
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_pack_package_contents_updated_at ON public.pack_package_contents;
+CREATE TRIGGER update_pack_package_contents_updated_at BEFORE UPDATE ON public.pack_package_contents
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_shipping_updated_at BEFORE UPDATE ON shipping
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_shipping_updated_at ON public.shipping;
+CREATE TRIGGER update_shipping_updated_at BEFORE UPDATE ON public.shipping
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_customer_returns_updated_at BEFORE UPDATE ON customer_returns
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_customer_returns_updated_at ON public.customer_returns;
+CREATE TRIGGER update_customer_returns_updated_at BEFORE UPDATE ON public.customer_returns
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER update_customer_return_lines_updated_at BEFORE UPDATE ON customer_return_lines
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_customer_return_lines_updated_at ON public.customer_return_lines;
+CREATE TRIGGER update_customer_return_lines_updated_at BEFORE UPDATE ON public.customer_return_lines
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- =============================================================================
 -- FUNCTIONS
 -- =============================================================================
 
--- Function to update SO totals
-CREATE OR REPLACE FUNCTION update_so_totals(p_so_id UUID)
+-- Function to update SO totals (schema-qualified)
+CREATE OR REPLACE FUNCTION public.update_so_totals(p_so_id UUID)
 RETURNS VOID AS $$
 DECLARE
     v_subtotal DECIMAL(19,4);
@@ -503,11 +805,11 @@ BEGIN
     -- Calculate subtotal from lines
     SELECT COALESCE(SUM(line_total), 0)
     INTO v_subtotal
-    FROM sales_order_lines
+    FROM public.sales_order_lines
     WHERE sales_order_id = p_so_id;
     
     -- Update SO with calculated totals
-    UPDATE sales_orders
+    UPDATE public.sales_orders
     SET subtotal = v_subtotal,
         total_amount = v_subtotal + COALESCE(tax_amount, 0) + COALESCE(shipping_amount, 0) - COALESCE(discount_amount, 0),
         updated_at = NOW(),
@@ -516,8 +818,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Function to allocate stock for sales order
-CREATE OR REPLACE FUNCTION allocate_stock_for_so(
+-- Function to allocate stock for sales order (schema-qualified)
+CREATE OR REPLACE FUNCTION public.allocate_stock_for_so(
     p_so_id UUID,
     p_created_by UUID
 )
@@ -531,13 +833,13 @@ DECLARE
 BEGIN
     -- Process each SO line
     FOR v_so_line_record IN 
-        SELECT * FROM sales_order_lines WHERE sales_order_id = p_so_id
+        SELECT * FROM public.sales_order_lines WHERE sales_order_id = p_so_id
     LOOP
         -- Find available stock
         SELECT si.id, si.qty_available, si.warehouse_id, si.location_id, si.lot_no, si.serial_no
         INTO v_stock_item_record
-        FROM stock_items si
-        WHERE si.tenant_id = (SELECT tenant_id FROM sales_orders WHERE id = p_so_id)
+        FROM public.stock_items si
+        WHERE si.tenant_id = (SELECT tenant_id FROM public.sales_orders WHERE id = p_so_id)
           AND si.product_id = v_so_line_record.product_id
           AND COALESCE(si.variant_id, '00000000-0000-0000-0000-000000000000') = COALESCE(v_so_line_record.variant_id, '00000000-0000-0000-0000-000000000000')
           AND si.qty_available > 0
@@ -547,12 +849,12 @@ BEGIN
         
         IF v_stock_item_record.id IS NOT NULL THEN
             -- Create stock reservation
-            INSERT INTO stock_reservations (
+            INSERT INTO public.stock_reservations (
                 tenant_id, product_id, variant_id, warehouse_id, location_id,
                 lot_no, serial_no, quantity, reference_type, reference_id,
                 reference_line_id, created_by
             ) VALUES (
-                (SELECT tenant_id FROM sales_orders WHERE id = p_so_id),
+                (SELECT tenant_id FROM public.sales_orders WHERE id = p_so_id),
                 v_so_line_record.product_id,
                 v_so_line_record.variant_id,
                 v_stock_item_record.warehouse_id,
@@ -567,13 +869,13 @@ BEGIN
             ) RETURNING id INTO v_reservation_id;
             
             -- Create stock allocation
-            INSERT INTO stock_allocations (
+            INSERT INTO public.stock_allocations (
                 tenant_id, reservation_id, product_id, variant_id,
                 warehouse_id, location_id, lot_no, serial_no,
                 quantity, unit_cost, reference_type, reference_id,
                 reference_line_id, created_by
             ) VALUES (
-                (SELECT tenant_id FROM sales_orders WHERE id = p_so_id),
+                (SELECT tenant_id FROM public.sales_orders WHERE id = p_so_id),
                 v_reservation_id,
                 v_so_line_record.product_id,
                 v_so_line_record.variant_id,
@@ -590,7 +892,7 @@ BEGIN
             ) RETURNING id INTO v_allocation_id;
             
             -- Update SO line allocated quantity
-            UPDATE sales_order_lines
+            UPDATE public.sales_order_lines
             SET quantity_allocated = LEAST(v_so_line_record.quantity_ordered, v_stock_item_record.qty_available),
                 updated_at = NOW(),
                 version = version + 1
@@ -599,14 +901,14 @@ BEGIN
     END LOOP;
     
     -- Update SO status
-    UPDATE sales_orders
+    UPDATE public.sales_orders
     SET status = CASE 
         WHEN EXISTS (
-            SELECT 1 FROM sales_order_lines
+            SELECT 1 FROM public.sales_order_lines
             WHERE sales_order_id = p_so_id
             AND quantity_allocated < quantity_ordered
-        ) THEN 'PARTIALLY_ALLOCATED'::so_status
-        ELSE 'ALLOCATED'::so_status
+        ) THEN 'PARTIALLY_ALLOCATED'::public.so_status
+        ELSE 'ALLOCATED'::public.so_status
     END,
     updated_at = NOW(),
     version = version + 1
@@ -618,9 +920,10 @@ $$ LANGUAGE plpgsql;
 -- SEED DATA
 -- =============================================================================
 
--- Insert sample customer
-INSERT INTO customers (tenant_id, code, name, description, contact_person, email, phone, created_by)
-SELECT 
+-- Insert sample customer (idempotent)
+INSERT INTO public.customers
+    (tenant_id, code, name, description, contact_person, email, phone, created_by)
+SELECT
     t.id,
     'CUST001',
     'XYZ Retail',
@@ -629,12 +932,14 @@ SELECT
     'jane@xyzretail.com',
     '+1-555-0456',
     u.id
-FROM tenants t
-JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001';
+FROM public.tenants t
+JOIN public.users u
+  ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
+WHERE t.code = 'demo-tenant-001'
+ON CONFLICT (tenant_id, code) DO NOTHING;
 
--- Insert sample sales order
-INSERT INTO sales_orders (tenant_id, so_number, customer_id, order_date, required_delivery_date, currency, created_by)
+-- Insert sample sales order (idempotent)
+INSERT INTO public.sales_orders (tenant_id, so_number, customer_id, order_date, required_delivery_date, currency, created_by)
 SELECT 
     t.id,
     'SO-2024-001',
@@ -643,7 +948,8 @@ SELECT
     CURRENT_DATE + INTERVAL '3 days',
     'USD',
     u.id
-FROM tenants t
-JOIN users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
-JOIN customers c ON c.code = 'CUST001' AND c.tenant_id = t.id
-WHERE t.code = 'demo-tenant-001'; 
+FROM public.tenants t
+JOIN public.users u ON u.email = 'admin@inventory.com' AND u.tenant_id = t.id
+JOIN public.customers c ON c.code = 'CUST001' AND c.tenant_id = t.id
+WHERE t.code = 'demo-tenant-001'
+ON CONFLICT (tenant_id, so_number) DO NOTHING; 

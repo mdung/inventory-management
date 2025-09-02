@@ -13,6 +13,38 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Helper: ensure enum exists, else create; if exists, add missing labels
 -- ENUMS (create-if-missing; no ALTERs inside DO blocks)
 
+-- Helper function to safely create an index with ownership check
+CREATE OR REPLACE FUNCTION public.safe_create_index(
+    p_index_name text,
+    p_table_name text,
+    p_columns text,
+    p_include text DEFAULT ''
+) RETURNS void AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM pg_indexes 
+        WHERE schemaname = 'public' 
+        AND indexname = p_index_name
+    ) THEN
+        IF EXISTS (
+            SELECT 1 
+            FROM pg_class c 
+            JOIN pg_roles r ON r.oid = c.relowner 
+            WHERE c.oid = format('public.%I', p_table_name)::regclass 
+            AND r.rolname = current_user
+        ) THEN
+            EXECUTE format('CREATE INDEX %I ON public.%I(%s) %s', 
+                         p_index_name, p_table_name, p_columns, 
+                         CASE WHEN p_include <> '' THEN 'INCLUDE (' || p_include || ')' ELSE '' END);
+        ELSE
+            RAISE NOTICE 'Skipping index %: current user % is not owner of %', 
+                         p_index_name, current_user, p_table_name;
+        END IF;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
 -- pr_status
 DO $do$
 BEGIN
@@ -308,39 +340,7 @@ SELECT safe_create_index('idx_goods_receipt_notes_status', 'goods_receipt_notes'
 SELECT safe_create_index('idx_goods_receipt_notes_receipt_date', 'goods_receipt_notes', 'receipt_date');
 
 -- GRN line indexes
--- Helper function to safely create an index with ownership check
-CREATE OR REPLACE FUNCTION safe_create_index(
-    p_index_name text,
-    p_table_name text,
-    p_columns text,
-    p_include text DEFAULT ''
-) RETURNS void AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 
-        FROM pg_indexes 
-        WHERE schemaname = 'public' 
-        AND indexname = p_index_name
-    ) THEN
-        IF EXISTS (
-            SELECT 1 
-            FROM pg_class c 
-            JOIN pg_roles r ON r.oid = c.relowner 
-            WHERE c.oid = format('public.%I', p_table_name)::regclass 
-            AND r.rolname = current_user
-        ) THEN
-            EXECUTE format('CREATE INDEX %I ON public.%I(%s) %s', 
-                         p_index_name, p_table_name, p_columns, 
-                         CASE WHEN p_include <> '' THEN 'INCLUDE (' || p_include || ')' ELSE '' END);
-        ELSE
-            RAISE NOTICE 'Skipping index %: current user % is not owner of %', 
-                         p_index_name, current_user, p_table_name;
-        END IF;
-    END IF;
-END;
-$$ LANGUAGE plpgsql;
-
--- Create indexes with ownership check
+-- Indexes created using safe_create_index function
 SELECT safe_create_index('idx_goods_receipt_lines_grn_id', 'goods_receipt_lines', 'goods_receipt_id');
 SELECT safe_create_index('idx_goods_receipt_lines_po_line_id', 'goods_receipt_lines', 'purchase_order_line_id');
 SELECT safe_create_index('idx_goods_receipt_lines_product_id', 'goods_receipt_lines', 'product_id');
