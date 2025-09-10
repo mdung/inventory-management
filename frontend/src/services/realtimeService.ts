@@ -119,7 +119,6 @@ class RealtimeService {
             type: 'ORDER_UPDATE',
             data,
             timestamp: new Date().toISOString(),
-            timestamp: new Date().toISOString(),
             tenantId: config.tenantId
           })
         })

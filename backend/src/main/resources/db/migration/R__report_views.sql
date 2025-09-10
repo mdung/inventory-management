@@ -110,13 +110,13 @@ SELECT
     CASE 
         WHEN p.cost_method = 'FIFO' THEN si.unit_cost
         WHEN p.cost_method = 'MOVING_AVG' THEN si.unit_cost
-        WHEN p.cost_method = 'STANDARD' THEN p.unit_cost
+        WHEN p.cost_method = 'STANDARD' THEN si.unit_cost
         ELSE si.unit_cost
     END as valuation_cost,
     CASE 
         WHEN p.cost_method = 'FIFO' THEN si.qty_on_hand * si.unit_cost
         WHEN p.cost_method = 'MOVING_AVG' THEN si.qty_on_hand * si.unit_cost
-        WHEN p.cost_method = 'STANDARD' THEN si.qty_on_hand * p.unit_cost
+        WHEN p.cost_method = 'STANDARD' THEN si.qty_on_hand * si.unit_cost
         ELSE si.qty_on_hand * si.unit_cost
     END as valuation_amount
 FROM stock_items si
@@ -293,9 +293,9 @@ SELECT
             COUNT(DISTINCT CASE WHEN po.expected_delivery_date >= po.updated_at THEN po.id END)::DECIMAL / COUNT(DISTINCT po.id) * 100
         ELSE 0 
     END as on_time_delivery_rate,
-    -- Average lead time
+    -- Average lead time (in days)
     AVG(CASE WHEN po.expected_delivery_date IS NOT NULL AND po.order_date IS NOT NULL 
-        THEN EXTRACT(DAY FROM (po.expected_delivery_date - po.order_date)) END) as avg_lead_time_days,
+        THEN (po.expected_delivery_date::date - po.order_date::date) END)::numeric AS avg_lead_time_days,
     -- Quality metrics
     COUNT(DISTINCT grl.id) as total_receipt_lines,
     COUNT(DISTINCT CASE WHEN grl.quality_status = 'ACCEPTED' THEN grl.id END) as accepted_lines,
@@ -441,7 +441,9 @@ SELECT
 FROM sales_orders so
 JOIN customers c ON so.customer_id = c.id
 LEFT JOIN sales_order_lines sol ON so.id = sol.sales_order_id
-LEFT JOIN pick_tasks pt ON so.id = pt.sales_order_id
+-- Pick tasks are linked via pick_task_lines -> sales_order_lines
+LEFT JOIN pick_task_lines ptl ON ptl.sales_order_line_id = sol.id
+LEFT JOIN pick_tasks pt ON pt.id = ptl.pick_task_id
 LEFT JOIN pack_operations po ON so.id = po.sales_order_id
 LEFT JOIN shipping sh ON so.id = sh.sales_order_id
 WHERE so.created_at >= CURRENT_DATE - INTERVAL '90 days'
@@ -487,8 +489,8 @@ SELECT
     -- Days since last movement
     CASE 
         WHEN si.last_movement_at IS NULL THEN NULL
-        ELSE EXTRACT(DAY FROM (CURRENT_DATE - si.last_movement_at))
-    END as days_since_last_movement,
+        ELSE (CURRENT_DATE::date - si.last_movement_at::date)
+    END AS days_since_last_movement,
     -- Expiry aging
     CASE 
         WHEN si.expiry_date IS NULL THEN NULL
@@ -501,8 +503,8 @@ SELECT
     -- Days until expiry
     CASE 
         WHEN si.expiry_date IS NULL THEN NULL
-        ELSE EXTRACT(DAY FROM (si.expiry_date - CURRENT_DATE))
-    END as days_until_expiry
+        ELSE (si.expiry_date::date - CURRENT_DATE::date)
+    END AS days_until_expiry
 FROM stock_items si
 JOIN products p ON si.product_id = p.id
 LEFT JOIN product_categories pc ON p.category_id = pc.id
@@ -524,16 +526,16 @@ CREATE INDEX idx_v_inventory_aging_days_movement ON v_inventory_aging(days_since
 CREATE OR REPLACE FUNCTION refresh_all_report_views()
 RETURNS VOID AS $$
 BEGIN
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_stock_on_hand;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_inventory_valuation;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_stock_movement_summary;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_product_performance;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_warehouse_summary;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_supplier_performance;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_customer_performance;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_purchase_summary;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_sales_summary;
-    REFRESH MATERIALIZED VIEW CONCURRENTLY v_inventory_aging;
+    REFRESH MATERIALIZED VIEW v_stock_on_hand;
+    REFRESH MATERIALIZED VIEW v_inventory_valuation;
+    REFRESH MATERIALIZED VIEW v_stock_movement_summary;
+    REFRESH MATERIALIZED VIEW v_product_performance;
+    REFRESH MATERIALIZED VIEW v_warehouse_summary;
+    REFRESH MATERIALIZED VIEW v_supplier_performance;
+    REFRESH MATERIALIZED VIEW v_customer_performance;
+    REFRESH MATERIALIZED VIEW v_purchase_summary;
+    REFRESH MATERIALIZED VIEW v_sales_summary;
+    REFRESH MATERIALIZED VIEW v_inventory_aging;
 END;
 $$ LANGUAGE plpgsql;
 
