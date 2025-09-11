@@ -29,7 +29,11 @@ export interface RefreshTokenResponse {
 
 export const authApi = {
   login: (credentials: LoginRequest) => 
-    api.post<{ success: boolean; data: LoginResponse; message?: string }>('/auth/login', credentials),
+    api.post<{ success: boolean; data: LoginResponse; message?: string }>(
+      '/v1/auth/login',
+      credentials,
+      { headers: { 'X-Tenant-ID': credentials.tenantId } }
+    ),
   
   refreshToken: (request: RefreshTokenRequest) => 
     api.post<{ success: boolean; data: RefreshTokenResponse; message?: string }>('/auth/refresh', request),
