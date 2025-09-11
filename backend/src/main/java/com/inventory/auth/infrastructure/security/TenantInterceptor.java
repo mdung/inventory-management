@@ -14,8 +14,8 @@ public class TenantInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String path = request.getRequestURI();
         
-        // Skip tenant validation for authentication and health endpoints
-        if (path.startsWith("/api/v1/auth") || path.startsWith("/actuator")) {
+        // Skip tenant validation for authentication, health, and error endpoints
+        if (path.startsWith("/api/v1/auth") || path.startsWith("/actuator") || path.startsWith("/error")) {
             return true;
         }
 
