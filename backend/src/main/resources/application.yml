@@ -21,9 +21,9 @@ spring:
   # JPA Configuration
   jpa:
     hibernate:
-      ddl-auto: validate  # Keep as validate to ensure schema matches entities
+      ddl-auto: validate  # Keep as validate to ensure schema matches entities  
       naming:
-        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl                                                                   
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -38,6 +38,7 @@ spring:
         hbm2ddl:
           auto: none
     open-in-view: false
+
   
   # Flyway Migration
   flyway:
