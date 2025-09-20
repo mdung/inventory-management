@@ -1,0 +1,2 @@
+ALTER TABLE stock_items
+ADD COLUMN IF NOT EXISTS last_count_date TIMESTAMPTZ;
