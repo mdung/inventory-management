@@ -28,11 +28,17 @@ public class AuthenticationController {
 	@PostMapping("/login")
 	@Operation(summary = "User login", description = "Authenticate user and return JWT tokens")
 	public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
+		log.info("=== AUTHENTICATION CONTROLLER ===");
+		log.info("Login request received - Username: {}, TenantId: {}", request.username(), request.tenantId());
+		log.info("Request body: {}", request);
+		
 		try {
 			LoginResponse response = authenticationService.login(request);
+			log.info("Login successful for user {} in tenant {}", request.username(), request.tenantId());
 			return ResponseEntity.ok(ApiResponse.success(response, "Login successful"));
 		} catch (Exception e) {
-			log.error("Login failed for user {} in tenant {}: {}", request.username(), request.tenantId(), e.getMessage());
+			log.error("=== LOGIN FAILED IN CONTROLLER ===");
+			log.error("Login failed for user {} in tenant {}: {}", request.username(), request.tenantId(), e.getMessage(), e);
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 				.body(ApiResponse.error("Authentication failed: " + e.getMessage()));
 		}

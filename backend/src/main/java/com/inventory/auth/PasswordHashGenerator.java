@@ -26,3 +26,7 @@ public class PasswordHashGenerator {
         System.out.println("newpassword matches: " + passwordEncoder.matches("newpassword", newPasswordHash));
     }
 }
+
+
+
+

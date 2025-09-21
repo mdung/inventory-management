@@ -2,6 +2,7 @@ package com.inventory.auth.infrastructure.config;
 
 import com.inventory.auth.infrastructure.security.JwtAuthenticationFilter;
 import com.inventory.auth.infrastructure.security.TenantInterceptor;
+import com.inventory.auth.infrastructure.security.LoggingPasswordEncoder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -78,7 +79,10 @@ public class SecurityConfig implements WebMvcConfigurer {
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
+		// Use BCryptPasswordEncoder directly instead of DelegatingPasswordEncoder
+		// This ensures we don't need {bcrypt} prefixes in the database
+		BCryptPasswordEncoder bcryptEncoder = new BCryptPasswordEncoder();
+		return new LoggingPasswordEncoder(bcryptEncoder);
 	}
 
 	@Bean
