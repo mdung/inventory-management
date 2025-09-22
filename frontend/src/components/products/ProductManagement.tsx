@@ -10,6 +10,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import ProductForm from './ProductForm'
 import ProductTable from './ProductTable'
 
+interface ProductManagementProps {
+  isNew?: boolean
+}
+
 interface Product {
   id: string
   name: string
@@ -24,13 +28,13 @@ interface Product {
   lastUpdated: string
 }
 
-const ProductManagement: React.FC = () => {
+const ProductManagement: React.FC<ProductManagementProps> = ({ isNew = false }) => {
   const [products, setProducts] = useState<Product[]>([])
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 

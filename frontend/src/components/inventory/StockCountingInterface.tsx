@@ -44,14 +44,18 @@ interface CountItem {
   status: 'PENDING' | 'COUNTED' | 'VERIFIED' | 'ADJUSTED'
 }
 
-const StockCountingInterface: React.FC = () => {
+interface StockCountingInterfaceProps {
+  isNew?: boolean
+}
+
+const StockCountingInterface: React.FC<StockCountingInterfaceProps> = ({ isNew = false }) => {
   const [stockCounts, setStockCounts] = useState<StockCount[]>([])
   const [filteredStockCounts, setFilteredStockCounts] = useState<StockCount[]>([])
   const [countItems, setCountItems] = useState<CountItem[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [selectedCount, setSelectedCount] = useState<StockCount | null>(null)
   const [isCountingOpen, setIsCountingOpen] = useState(false)
   const [editingCount, setEditingCount] = useState<StockCount | null>(null)

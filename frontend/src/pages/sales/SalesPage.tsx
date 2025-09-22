@@ -1,8 +1,12 @@
 import React from 'react'
 import SalesOrderManagement from '@/components/sales/SalesOrderManagement'
 
-const SalesPage: React.FC = () => {
-  return <SalesOrderManagement />
+interface SalesPageProps {
+  isNew?: boolean
+}
+
+const SalesPage: React.FC<SalesPageProps> = ({ isNew = false }) => {
+  return <SalesOrderManagement isNew={isNew} />
 }
 
 export default SalesPage

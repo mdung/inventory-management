@@ -50,13 +50,17 @@ interface SalesOrderItem {
   status: 'PENDING' | 'PICKING' | 'PICKED' | 'PACKED' | 'SHIPPED'
 }
 
-const SalesOrderManagement: React.FC = () => {
+interface SalesOrderManagementProps {
+  isNew?: boolean
+}
+
+const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = false }) => {
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
   const [filteredSalesOrders, setFilteredSalesOrders] = useState<SalesOrder[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [customerFilter, setCustomerFilter] = useState('all')
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [editingSO, setEditingSO] = useState<SalesOrder | null>(null)
   const [selectedSO, setSelectedSO] = useState<SalesOrder | null>(null)
   const [isPickingOpen, setIsPickingOpen] = useState(false)
