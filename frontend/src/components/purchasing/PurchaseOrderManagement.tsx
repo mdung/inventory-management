@@ -48,8 +48,8 @@ const PurchaseOrderManagement: React.FC = () => {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [filteredPurchaseOrders, setFilteredPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [supplierFilter, setSupplierFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [supplierFilter, setSupplierFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingPO, setEditingPO] = useState<PurchaseOrder | null>(null)
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
@@ -136,11 +136,11 @@ const PurchaseOrderManagement: React.FC = () => {
       )
     }
 
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(po => po.status === statusFilter)
     }
 
-    if (supplierFilter) {
+    if (supplierFilter && supplierFilter !== 'all') {
       filtered = filtered.filter(po => po.supplierName === supplierFilter)
     }
 
@@ -401,7 +401,7 @@ const PurchaseOrderManagement: React.FC = () => {
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
+                <SelectItem value="all">All Statuses</SelectItem>
                 {statuses.map(status => (
                   <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
                 ))}
@@ -412,7 +412,7 @@ const PurchaseOrderManagement: React.FC = () => {
                 <SelectValue placeholder="All Suppliers" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Suppliers</SelectItem>
+                <SelectItem value="all">All Suppliers</SelectItem>
                 {suppliers.map(supplier => (
                   <SelectItem key={supplier} value={supplier}>{supplier}</SelectItem>
                 ))}

@@ -48,8 +48,8 @@ const InventoryManagement: React.FC = () => {
   const [filteredStockItems, setFilteredStockItems] = useState<StockItem[]>([])
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [warehouseFilter, setWarehouseFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [warehouseFilter, setWarehouseFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [isMovementFormOpen, setIsMovementFormOpen] = useState(false)
   const [selectedStockItem, setSelectedStockItem] = useState<StockItem | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -156,11 +156,11 @@ const InventoryManagement: React.FC = () => {
       )
     }
 
-    if (warehouseFilter) {
+    if (warehouseFilter && warehouseFilter !== 'all') {
       filtered = filtered.filter(item => item.warehouseName === warehouseFilter)
     }
 
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(item => item.status === statusFilter)
     }
 
@@ -346,7 +346,7 @@ const InventoryManagement: React.FC = () => {
                 <SelectValue placeholder="All Warehouses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Warehouses</SelectItem>
+                <SelectItem value="all">All Warehouses</SelectItem>
                 {warehouses.map(warehouse => (
                   <SelectItem key={warehouse} value={warehouse}>{warehouse}</SelectItem>
                 ))}
@@ -357,7 +357,7 @@ const InventoryManagement: React.FC = () => {
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
+                <SelectItem value="all">All Statuses</SelectItem>
                 {statuses.map(status => (
                   <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
                 ))}

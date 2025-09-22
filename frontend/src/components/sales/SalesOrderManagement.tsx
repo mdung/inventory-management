@@ -54,8 +54,8 @@ const SalesOrderManagement: React.FC = () => {
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
   const [filteredSalesOrders, setFilteredSalesOrders] = useState<SalesOrder[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [customerFilter, setCustomerFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [customerFilter, setCustomerFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingSO, setEditingSO] = useState<SalesOrder | null>(null)
   const [selectedSO, setSelectedSO] = useState<SalesOrder | null>(null)
@@ -155,11 +155,11 @@ const SalesOrderManagement: React.FC = () => {
       )
     }
 
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(so => so.status === statusFilter)
     }
 
-    if (customerFilter) {
+    if (customerFilter && customerFilter !== 'all') {
       filtered = filtered.filter(so => so.customerName === customerFilter)
     }
 
@@ -419,28 +419,6 @@ const SalesOrderManagement: React.FC = () => {
                 />
               </div>
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
-                {statuses.map(status => (
-                  <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={customerFilter} onValueChange={setCustomerFilter}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="All Customers" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All Customers</SelectItem>
-                {customers.map(customer => (
-                  <SelectItem key={customer} value={customer}>{customer}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
         </CardContent>
       </Card>

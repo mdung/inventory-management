@@ -47,8 +47,8 @@ const WarehouseManagement: React.FC = () => {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [filteredWarehouses, setFilteredWarehouses] = useState<Warehouse[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [typeFilter, setTypeFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null)
   const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null)
@@ -150,11 +150,11 @@ const WarehouseManagement: React.FC = () => {
       )
     }
 
-    if (typeFilter) {
+    if (typeFilter && typeFilter !== 'all') {
       filtered = filtered.filter(warehouse => warehouse.type === typeFilter)
     }
 
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(warehouse => warehouse.status === statusFilter)
     }
 
@@ -276,7 +276,7 @@ const WarehouseManagement: React.FC = () => {
                 <SelectValue placeholder="All Types" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Types</SelectItem>
+                <SelectItem value="all">All Types</SelectItem>
                 {warehouseTypes.map(type => (
                   <SelectItem key={type} value={type}>{type.replace('_', ' ')}</SelectItem>
                 ))}
@@ -287,7 +287,7 @@ const WarehouseManagement: React.FC = () => {
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
+                <SelectItem value="all">All Statuses</SelectItem>
                 {warehouseStatuses.map(status => (
                   <SelectItem key={status} value={status}>{status}</SelectItem>
                 ))}

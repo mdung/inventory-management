@@ -49,8 +49,8 @@ const StockCountingInterface: React.FC = () => {
   const [filteredStockCounts, setFilteredStockCounts] = useState<StockCount[]>([])
   const [countItems, setCountItems] = useState<CountItem[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [typeFilter, setTypeFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedCount, setSelectedCount] = useState<StockCount | null>(null)
   const [isCountingOpen, setIsCountingOpen] = useState(false)
@@ -139,11 +139,11 @@ const StockCountingInterface: React.FC = () => {
       )
     }
 
-    if (typeFilter) {
+    if (typeFilter && typeFilter !== 'all') {
       filtered = filtered.filter(count => count.type === typeFilter)
     }
 
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(count => count.status === statusFilter)
     }
 
@@ -384,7 +384,7 @@ const StockCountingInterface: React.FC = () => {
                 <SelectValue placeholder="All Types" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Types</SelectItem>
+                <SelectItem value="all">All Types</SelectItem>
                 {countTypes.map(type => (
                   <SelectItem key={type} value={type}>{type.replace('_', ' ')}</SelectItem>
                 ))}
@@ -395,7 +395,7 @@ const StockCountingInterface: React.FC = () => {
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
+                <SelectItem value="all">All Statuses</SelectItem>
                 {countStatuses.map(status => (
                   <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
                 ))}
