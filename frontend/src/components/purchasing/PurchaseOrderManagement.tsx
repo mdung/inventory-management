@@ -44,15 +44,101 @@ interface PurchaseOrderItem {
   status: 'PENDING' | 'PARTIALLY_RECEIVED' | 'FULLY_RECEIVED'
 }
 
-const PurchaseOrderManagement: React.FC = () => {
+interface PurchaseOrderManagementProps {
+  isNew?: boolean
+}
+
+const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew = false }) => {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [filteredPurchaseOrders, setFilteredPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [supplierFilter, setSupplierFilter] = useState('all')
-  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [editingPO, setEditingPO] = useState<PurchaseOrder | null>(null)
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
+  
+    // Mock data for form
+  const formProducts = [
+    { 
+      id: '1', 
+      name: 'Laptop Dell XPS 13', 
+      sku: 'LAP-DELL-XPS13-001',
+      description: '13.4" FHD+ Touch Laptop',
+      unitOfMeasure: 'EA',
+      unitPrice: 1299.99
+    },
+    { 
+      id: '2', 
+      name: 'Wireless Mouse Logitech MX Master', 
+      sku: 'ACC-LOG-MXMASTER-001',
+      description: '3S Wireless Mouse, 8K DPI',
+      unitOfMeasure: 'EA',
+      unitPrice: 79.99
+    },
+    { 
+      id: '3', 
+      name: 'Mechanical Keyboard', 
+      sku: 'ACC-KEY-MECH-001',
+      description: 'Mechanical Gaming Keyboard',
+      unitOfMeasure: 'EA',
+      unitPrice: 89.99
+    },
+    { 
+      id: '4', 
+      name: '4K Monitor 27\"', 
+      sku: 'MON-4K-27-001',
+      description: '27" 4K UHD IPS Monitor',
+      unitOfMeasure: 'EA',
+      unitPrice: 349.99
+    },
+  ]
+
+  const formSuppliers = [
+    { 
+      id: '1', 
+      name: 'Dell Inc.', 
+      code: 'SUP-001',
+      email: 'purchase@dell.com',
+      phone: '1-800-123-4567',
+      address: '1 Dell Way, Round Rock, TX 78664',
+      contactPerson: 'John Smith',
+      paymentTerms: 'Net 30',
+      taxId: '74-1219578'
+    },
+    { 
+      id: '2', 
+      name: 'Logitech', 
+      code: 'SUP-002',
+      email: 'purchasing@logitech.com',
+      phone: '1-800-765-4321',
+      address: '7700 Gateway Blvd, Newark, CA 94560',
+      contactPerson: 'Sarah Johnson',
+      paymentTerms: 'Net 45',
+      taxId: '77-0056821'
+    },
+  ]
+
+  const formWarehouses = [
+    { 
+      id: '1', 
+      name: 'Main Distribution Center', 
+      code: 'WH-001',
+      address: '123 Main St, Anytown, USA 12345',
+      contactName: 'Warehouse Manager',
+      contactEmail: 'warehouse@example.com',
+      contactPhone: '1-800-123-4567'
+    },
+    { 
+      id: '2', 
+      name: 'East Coast Warehouse', 
+      code: 'WH-002',
+      address: '456 East Ave, Easttown, USA 23456',
+      contactName: 'East Coast Manager',
+      contactEmail: 'east@example.com',
+      contactPhone: '1-800-234-5678'
+    },
+  ]
 
   // Mock data - replace with actual API calls
   useEffect(() => {
@@ -643,6 +729,10 @@ const PurchaseOrderManagement: React.FC = () => {
             </DialogTitle>
           </DialogHeader>
           <PurchaseOrderForm
+            products={formProducts}
+            suppliers={formSuppliers}
+            warehouses={formWarehouses}
+            purchaseOrder={editingPO}
             onSubmit={handleFormSubmit}
             onCancel={() => setIsFormOpen(false)}
           />

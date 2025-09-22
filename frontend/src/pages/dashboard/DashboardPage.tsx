@@ -1,4 +1,5 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 import { 
   Package, 
   Warehouse, 
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 
 const DashboardPage: React.FC = () => {
+  const navigate = useNavigate()
   const stats = [
     { name: 'Total Products', value: '1,234', icon: Package, change: '+12%', changeType: 'positive' },
     { name: 'Active Warehouses', value: '8', icon: Warehouse, change: '+2', changeType: 'positive' },
@@ -107,19 +109,31 @@ const DashboardPage: React.FC = () => {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border border-gray-200 dark:border-gray-700">
         <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Quick Actions</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <button className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+          <button 
+            onClick={() => navigate('/products/new')}
+            className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
             <Package className="h-8 w-8 text-blue-600 mb-2" />
             <span className="text-sm font-medium text-gray-900 dark:text-white">Add Product</span>
           </button>
-          <button className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+          <button 
+            onClick={() => navigate('/purchasing/new')}
+            className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
             <ShoppingCart className="h-8 w-8 text-green-600 mb-2" />
             <span className="text-sm font-medium text-gray-900 dark:text-white">Create PO</span>
           </button>
-          <button className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+          <button 
+            onClick={() => navigate('/sales/new')}
+            className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
             <Truck className="h-8 w-8 text-purple-600 mb-2" />
             <span className="text-sm font-medium text-gray-900 dark:text-white">New Order</span>
           </button>
-          <button className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+          <button 
+            onClick={() => navigate('/counting/new')}
+            className="flex flex-col items-center p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
             <Warehouse className="h-8 w-8 text-orange-600 mb-2" />
             <span className="text-sm font-medium text-gray-900 dark:text-white">Stock Count</span>
           </button>
