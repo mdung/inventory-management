@@ -64,3 +64,4 @@ const SimpleDashboardPage: React.FC = () => {
 }
 
 export default SimpleDashboardPage
+

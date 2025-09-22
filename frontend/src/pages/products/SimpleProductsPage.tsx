@@ -200,3 +200,4 @@ const SimpleProductsPage: React.FC = () => {
 }
 
 export default SimpleProductsPage
+
