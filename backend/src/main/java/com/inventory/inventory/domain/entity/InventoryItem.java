@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -34,51 +35,39 @@ public class InventoryItem extends BaseEntity {
     @Column(name = "location_id")
     private UUID locationId;
     
-    @Column(name = "lot_number")
+    @Column(name = "lot_no")
     private String lotNumber;
     
-    @Column(name = "serial_number")
+    @Column(name = "serial_no")
     private String serialNumber;
     
     @Column(name = "expiry_date")
-    private LocalDateTime expiryDate;
+    private LocalDate expiryDate;
     
-    @Column(name = "manufacturing_date")
-    private LocalDateTime manufacturingDate;
-    
-    @Column(name = "quantity_on_hand", nullable = false, precision = 15, scale = 3)
+    @Column(name = "qty_on_hand", nullable = false, precision = 15, scale = 3)
     private BigDecimal quantityOnHand;
     
-    @Column(name = "quantity_committed", precision = 15, scale = 3)
+    @Column(name = "qty_reserved", precision = 15, scale = 3)
     private BigDecimal quantityCommitted;
     
-    @Column(name = "quantity_available", precision = 15, scale = 3)
+    @Column(name = "qty_available", precision = 15, scale = 3)
     private BigDecimal quantityAvailable;
     
-    @Column(name = "reorder_point", precision = 15, scale = 3)
-    private BigDecimal reorderPoint;
+    @Column(name = "qty_allocated", precision = 15, scale = 3)
+    private BigDecimal qtyAllocated;
     
-    @Column(name = "max_stock_level", precision = 15, scale = 3)
-    private BigDecimal maxStockLevel;
-    
-    @Column(name = "unit_cost", precision = 15, scale = 2)
+    @Column(name = "unit_cost", precision = 19, scale = 4)
     private BigDecimal unitCost;
     
-    @Column(name = "total_value", precision = 15, scale = 2)
+    @Column(name = "total_cost", precision = 19, scale = 4)
     private BigDecimal totalValue;
     
-    @Column(name = "last_count_date")
-    private LocalDateTime lastCountDate;
-    
-    @Column(name = "next_count_date")
-    private LocalDateTime nextCountDate;
+    @Column(name = "last_movement_at")
+    private LocalDateTime lastMovementAt;
     
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private InventoryStatus status;
-    
-    @Column(name = "notes")
-    private String notes;
     
     @PrePersist
     @PreUpdate

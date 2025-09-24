@@ -52,7 +52,7 @@ public class ReportingService {
         log.info("Generating inventory summary report for tenant: {}", tenantId);
         
         long totalProducts = productRepository.countByTenantId(tenantId);
-        long activeProducts = productRepository.countByStatusAndTenantId("ACTIVE", tenantId);
+        long activeProducts = productRepository.countByIsActiveAndTenantId(true, tenantId);
         long lowStockProducts = stockItemRepository.countLowStockProducts(tenantId);
         BigDecimal totalInventoryValue = stockItemRepository.calculateTotalInventoryValue(tenantId);
         

@@ -33,9 +33,8 @@ public class WarehouseManagementService {
     public Page<WarehouseResponse> searchWarehouses(String name, String status, Pageable pageable, String tenantId) {
         log.debug("Searching warehouses with criteria: name={}, status={} for tenant: {}", name, status, tenantId);
         
-        // Note: status parameter is ignored since Warehouse entity doesn't have a status field
-        // Parameters: (code, name, activeOnly, tenantId, pageable)
-        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(null, name, true, tenantId, pageable);
+        Boolean activeOnly = status != null ? "ACTIVE".equals(status) : null;
+        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(name, name, activeOnly, tenantId, pageable);
         
         return warehouses.map(this::mapToWarehouseResponse);
     }
@@ -80,8 +79,8 @@ public class WarehouseManagementService {
                 .state(request.getState())
                 .country(request.getCountry())
                 .postalCode(request.getPostalCode())
-                .phone(request.getPhone())
-                .email(request.getEmail())
+                .contactPhone(request.getPhone())
+                .contactEmail(request.getEmail())
                 .contactPerson(request.getContactPerson())
                 .isActive(request.getIsActive())
                 .tenantId(tenantId)
@@ -117,8 +116,8 @@ public class WarehouseManagementService {
         warehouse.setState(request.getState());
         warehouse.setCountry(request.getCountry());
         warehouse.setPostalCode(request.getPostalCode());
-        warehouse.setPhone(request.getPhone());
-        warehouse.setEmail(request.getEmail());
+        warehouse.setContactPhone(request.getPhone());
+        warehouse.setContactEmail(request.getEmail());
         warehouse.setContactPerson(request.getContactPerson());
         warehouse.setIsActive(request.getIsActive());
         
@@ -235,8 +234,8 @@ public class WarehouseManagementService {
                 .state(warehouse.getState())
                 .country(warehouse.getCountry())
                 .postalCode(warehouse.getPostalCode())
-                .phone(warehouse.getPhone())
-                .email(warehouse.getEmail())
+                .phone(warehouse.getContactPhone())
+                .email(warehouse.getContactEmail())
                 .contactPerson(warehouse.getContactPerson())
                 .isActive(warehouse.getIsActive())
                 .createdAt(warehouse.getCreatedAt())

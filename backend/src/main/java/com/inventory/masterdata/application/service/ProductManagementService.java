@@ -111,19 +111,17 @@ public class ProductManagementService {
                 .unitOfMeasure(request.getUnitOfMeasure())
                 .costingMethod(request.getCostingMethod())
                 .standardCost(request.getStandardCost())
-                .listPrice(request.getListPrice())
-                .minOrderQuantity(request.getMinOrderQuantity())
-                .maxOrderQuantity(request.getMaxOrderQuantity())
+                .sellingPrice(request.getListPrice())
+                .minStockLevel(request.getMinOrderQuantity())
+                .maxStockLevel(request.getMaxOrderQuantity())
                 .reorderPoint(request.getReorderPoint())
-                .economicOrderQuantity(request.getEconomicOrderQuantity())
-                .leadTimeDays(request.getLeadTimeDays())
-                .isSerialized(request.getIsSerialized())
-                .isLotTracked(request.getIsLotTracked())
-                .isExpiryTracked(request.getIsExpiryTracked())
-                .shelfLifeDays(request.getShelfLifeDays())
+                .reorderQuantity(request.getEconomicOrderQuantity())
                 .weight(request.getWeight())
                 .dimensions(request.getDimensions())
-                .status(request.getStatus())
+                .trackSerials(request.getIsSerialized())
+                .trackLots(request.getIsLotTracked())
+                .trackExpiry(request.getIsExpiryTracked())
+                .isActive(request.getStatus() == null || "ACTIVE".equals(request.getStatus()))
                 .tenantId(tenantId)
                 .build();
         
@@ -157,19 +155,17 @@ public class ProductManagementService {
         product.setUnitOfMeasure(request.getUnitOfMeasure());
         product.setCostingMethod(request.getCostingMethod());
         product.setStandardCost(request.getStandardCost());
-        product.setListPrice(request.getListPrice());
-        product.setMinOrderQuantity(request.getMinOrderQuantity());
-        product.setMaxOrderQuantity(request.getMaxOrderQuantity());
+        product.setSellingPrice(request.getListPrice());
+        product.setMinStockLevel(request.getMinOrderQuantity());
+        product.setMaxStockLevel(request.getMaxOrderQuantity());
         product.setReorderPoint(request.getReorderPoint());
-        product.setEconomicOrderQuantity(request.getEconomicOrderQuantity());
-        product.setLeadTimeDays(request.getLeadTimeDays());
-        product.setIsSerialized(request.getIsSerialized());
-        product.setIsLotTracked(request.getIsLotTracked());
-        product.setIsExpiryTracked(request.getIsExpiryTracked());
-        product.setShelfLifeDays(request.getShelfLifeDays());
+        product.setReorderQuantity(request.getEconomicOrderQuantity());
         product.setWeight(request.getWeight());
         product.setDimensions(request.getDimensions());
-        product.setStatus(request.getStatus());
+        product.setTrackSerials(request.getIsSerialized());
+        product.setTrackLots(request.getIsLotTracked());
+        product.setTrackExpiry(request.getIsExpiryTracked());
+        product.setIsActive(request.getStatus() == null || "ACTIVE".equals(request.getStatus()));
         
         // Update brand if provided
         if (request.getBrandId() != null) {
@@ -224,7 +220,7 @@ public class ProductManagementService {
         Product product = productRepository.findByIdAndTenantId(productId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + productId));
         
-        product.setStatus(status);
+        product.setIsActive("ACTIVE".equals(status));
         productRepository.save(product);
         log.info("Product status updated successfully to: {}", status);
     }
@@ -311,19 +307,19 @@ public class ProductManagementService {
                 .unitOfMeasure(product.getUnitOfMeasure())
                 .costingMethod(product.getCostingMethod().name())
                 .standardCost(product.getStandardCost())
-                .listPrice(product.getListPrice())
-                .minOrderQuantity(product.getMinOrderQuantity())
-                .maxOrderQuantity(product.getMaxOrderQuantity())
+                .listPrice(product.getSellingPrice())
+                .minOrderQuantity(product.getMinStockLevel())
+                .maxOrderQuantity(product.getMaxStockLevel())
                 .reorderPoint(product.getReorderPoint())
-                .economicOrderQuantity(product.getEconomicOrderQuantity())
-                .leadTimeDays(product.getLeadTimeDays())
-                .isSerialized(product.getIsSerialized())
-                .isLotTracked(product.getIsLotTracked())
-                .isExpiryTracked(product.getIsExpiryTracked())
-                .shelfLifeDays(product.getShelfLifeDays())
+                .economicOrderQuantity(product.getReorderQuantity())
+                .leadTimeDays(null) // Not available in entity
+                .isSerialized(product.getTrackSerials())
+                .isLotTracked(product.getTrackLots())
+                .isExpiryTracked(product.getTrackExpiry())
+                .shelfLifeDays(null) // Not available in entity
                 .weight(product.getWeight())
                 .dimensions(product.getDimensions())
-                .status(product.getStatus())
+                .status(product.isActive() ? "ACTIVE" : "INACTIVE")
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();

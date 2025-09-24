@@ -45,9 +45,9 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     List<Product> findByBrandIdAndTenantId(UUID brandId, String tenantId);
 
     /**
-     * Find active products for a tenant.
+     * Find products by active status for a tenant.
      */
-    List<Product> findByStatusAndTenantId(String status, String tenantId);
+    List<Product> findByIsActiveAndTenantId(Boolean isActive, String tenantId);
 
     /**
      * Find low stock products for a tenant.
@@ -56,7 +56,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
            "JOIN StockItem si ON p.id = si.product.id " +
            "WHERE si.quantity <= p.reorderPoint " +
            "AND p.tenantId = :tenantId " +
-           "AND p.status = 'ACTIVE'")
+           "AND p.isActive = true")
     List<Product> findLowStockProducts(@Param("tenantId") String tenantId);
 
     /**
@@ -86,8 +86,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
            "(:sku IS NULL OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :sku, '%'))) AND " +
            "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
            "(:brandId IS NULL OR p.brand.id = :brandId) AND " +
-           "(:status IS NULL OR p.status = :status) AND " +
-           "(:activeOnly IS NULL OR (:activeOnly = true AND p.status = 'ACTIVE')) AND " +
+           "(:status IS NULL OR (:status = 'ACTIVE' AND p.isActive = true) OR (:status = 'INACTIVE' AND p.isActive = false)) AND " +
+           "(:activeOnly IS NULL OR (:activeOnly = true AND p.isActive = true)) AND " +
            "p.tenantId = :tenantId")
     Page<Product> findBySearchCriteria(
             @Param("name") String name,
@@ -106,7 +106,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     long countByTenantId(String tenantId);
 
     /**
-     * Count products by status and tenant.
+     * Count products by active status and tenant.
      */
-    long countByStatusAndTenantId(String status, String tenantId);
+    long countByIsActiveAndTenantId(Boolean isActive, String tenantId);
 }

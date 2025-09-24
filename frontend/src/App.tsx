@@ -13,7 +13,6 @@ import SalesPage from './pages/sales/SalesPage'
 import CountingPage from './pages/counting/CountingPage'
 import ReportsPage from './pages/reports/ReportsPage'
 import AdminPage from './pages/admin/AdminPage'
-import ProfilePage from './pages/profile/ProfilePage'
 import NotFoundPage from './pages/NotFoundPage'
 
 // Protected Route component
@@ -56,27 +55,14 @@ function App() {
       }>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="products">
-          <Route index element={<ProductsPage />} />
-          <Route path="new" element={<ProductsPage isNew={true} />} />
-        </Route>
+        <Route path="products" element={<ProductsPage />} />
         <Route path="warehouses" element={<WarehousesPage />} />
         <Route path="inventory" element={<InventoryPage />} />
-        <Route path="purchasing">
-          <Route index element={<PurchasingPage />} />
-          <Route path="new" element={<PurchasingPage isNew={true} />} />
-        </Route>
-        <Route path="sales">
-          <Route index element={<SalesPage />} />
-          <Route path="new" element={<SalesPage isNew={true} />} />
-        </Route>
-        <Route path="counting">
-          <Route index element={<CountingPage />} />
-          <Route path="new" element={<CountingPage isNew={true} />} />
-        </Route>
+        <Route path="purchasing" element={<PurchasingPage />} />
+        <Route path="sales" element={<SalesPage />} />
+        <Route path="counting" element={<CountingPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="admin" element={<AdminPage />} />
-        <Route path="profile" element={<ProfilePage />} />
       </Route>
       
       {/* 404 route */}

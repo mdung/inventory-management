@@ -99,19 +99,6 @@ public class StockItem extends BaseEntity implements TenantAware {
         return expiryDate != null;
     }
 
-    // Additional getter methods for compatibility
-    public BigDecimal getQuantityOnHand() {
-        return quantity;
-    }
-
-    public BigDecimal getQuantityReserved() {
-        return reservedQuantity;
-    }
-
-    public String getStatus() {
-        return isActive ? "ACTIVE" : "INACTIVE";
-    }
-
     public boolean isExpired() {
         return hasExpiry() && expiryDate.isBefore(LocalDate.now());
     }

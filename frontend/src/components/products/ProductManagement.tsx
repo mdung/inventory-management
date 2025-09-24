@@ -10,10 +10,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import ProductForm from './ProductForm'
 import ProductTable from './ProductTable'
 
-interface ProductManagementProps {
-  isNew?: boolean
-}
-
 interface Product {
   id: string
   name: string
@@ -28,13 +24,13 @@ interface Product {
   lastUpdated: string
 }
 
-const ProductManagement: React.FC<ProductManagementProps> = ({ isNew = false }) => {
+const ProductManagement: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([])
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([])
   const [searchTerm, setSearchTerm] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [isFormOpen, setIsFormOpen] = useState(isNew)
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -97,11 +93,11 @@ const ProductManagement: React.FC<ProductManagementProps> = ({ isNew = false }) 
       )
     }
 
-    if (categoryFilter && categoryFilter !== 'all') {
+    if (categoryFilter) {
       filtered = filtered.filter(product => product.category === categoryFilter)
     }
 
-    if (statusFilter && statusFilter !== 'all') {
+    if (statusFilter) {
       filtered = filtered.filter(product => product.status === statusFilter)
     }
 
@@ -217,7 +213,7 @@ const ProductManagement: React.FC<ProductManagementProps> = ({ isNew = false }) 
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="">All Categories</SelectItem>
                 {categories.map(category => (
                   <SelectItem key={category} value={category}>{category}</SelectItem>
                 ))}
@@ -228,7 +224,7 @@ const ProductManagement: React.FC<ProductManagementProps> = ({ isNew = false }) 
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="">All Statuses</SelectItem>
                 {statuses.map(status => (
                   <SelectItem key={status} value={status}>{status}</SelectItem>
                 ))}

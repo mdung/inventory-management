@@ -218,7 +218,7 @@ public class InventoryManagementService {
         log.debug("Getting inventory summary for tenant: {}", tenantId);
         
         long totalProducts = stockItemRepository.countByTenantId(tenantId);
-        long activeProducts = stockItemRepository.countByStatusAndTenantId("ACTIVE", tenantId);
+        long activeProducts = stockItemRepository.countByIsActiveAndTenantId(true, tenantId);
         long lowStockProducts = stockItemRepository.countLowStockProducts(tenantId);
         
         BigDecimal totalValue = stockItemRepository.calculateTotalInventoryValue(tenantId);
@@ -271,10 +271,10 @@ public class InventoryManagementService {
                 .warehouseName(stockItem.getWarehouse() != null ? stockItem.getWarehouse().getName() : null)
                 .locationId(stockItem.getLocation() != null ? stockItem.getLocation().getId() : null)
                 .locationName(stockItem.getLocation() != null ? stockItem.getLocation().getName() : null)
-                .quantityOnHand(stockItem.getQuantityOnHand())
-                .quantityReserved(stockItem.getQuantityReserved())
+                .quantityOnHand(stockItem.getQuantity())
+                .quantityReserved(stockItem.getReservedQuantity())
                 .availableQuantity(stockItem.getAvailableQuantity())
-                .status(stockItem.getStatus())
+                .status(stockItem.isActive() ? "ACTIVE" : "INACTIVE")
                 .lastMovementDate(stockItem.getLastMovementDate() != null ? stockItem.getLastMovementDate().atStartOfDay() : null)
                 .createdAt(stockItem.getCreatedAt())
                 .updatedAt(stockItem.getUpdatedAt())

@@ -29,6 +29,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        // Skip JWT processing for auth endpoints to allow login/refresh without interference
+        return uri.startsWith("/api/v1/auth") || uri.startsWith("/v1/auth");
+    }
+
+    @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
@@ -47,11 +54,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            jwt = authHeader.substring(7);
+            jwt = authHeader.substring(7).trim();
+            
+            // Validate JWT format (should not contain spaces)
+            if (jwt.contains(" ")) {
+                log.warn("JWT token contains invalid characters (spaces): {}", jwt);
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
             
             // Extract username and tenant from JWT
-            username = jwtService.extractUsername(jwt);
-            tenantId = jwtService.extractTenantId(jwt);
+            try {
+                username = jwtService.extractUsername(jwt);
+                tenantId = jwtService.extractTenantId(jwt);
+            } catch (Exception e) {
+                log.warn("Failed to extract claims from JWT token: {}", e.getMessage());
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
 
             // Validate tenant ID header
             String headerTenantId = request.getHeader("X-Tenant-ID");

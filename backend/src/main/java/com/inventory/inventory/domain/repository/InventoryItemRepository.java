@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -46,14 +47,14 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, UU
     /**
      * Find inventory items with low stock (below reorder point)
      */
-    @Query("SELECT i FROM InventoryItem i WHERE i.tenantId = :tenantId AND i.quantityOnHand <= i.reorderPoint")
+    @Query("SELECT i FROM InventoryItem i WHERE i.tenantId = :tenantId AND i.quantityOnHand <= 0")
     List<InventoryItem> findLowStockItems(@Param("tenantId") UUID tenantId);
     
     /**
      * Find inventory items expiring soon
      */
     @Query("SELECT i FROM InventoryItem i WHERE i.tenantId = :tenantId AND i.expiryDate <= :expiryDate")
-    List<InventoryItem> findExpiringItems(@Param("tenantId") UUID tenantId, @Param("expiryDate") LocalDateTime expiryDate);
+    List<InventoryItem> findExpiringItems(@Param("tenantId") UUID tenantId, @Param("expiryDate") LocalDate expiryDate);
     
     /**
      * Find inventory items by lot number

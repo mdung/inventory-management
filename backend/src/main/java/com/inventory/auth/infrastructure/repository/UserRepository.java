@@ -17,7 +17,7 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
 
-    @Query("SELECT u FROM User u WHERE u.tenantId = :tenantId AND u.username = :username AND u.deletedAt IS NULL")
+    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles r LEFT JOIN FETCH r.permissions p WHERE u.tenantId = :tenantId AND u.username = :username AND u.deletedAt IS NULL")
     Optional<User> findByTenantIdAndUsername(@Param("tenantId") String tenantId, @Param("username") String username);
 
     @Query("SELECT u FROM User u WHERE u.tenantId = :tenantId AND u.email = :email AND u.deletedAt IS NULL")
