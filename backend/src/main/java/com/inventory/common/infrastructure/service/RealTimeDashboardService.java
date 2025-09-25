@@ -13,6 +13,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Random;
+import java.math.BigDecimal;
+
+import com.inventory.masterdata.domain.repository.ProductRepository;
+// import com.inventory.masterdata.domain.repository.WarehouseRepository;
+import com.inventory.inventory.domain.repository.StockItemRepository;
+import com.inventory.sales.domain.repository.SalesOrderRepository;
+import com.inventory.purchasing.domain.repository.PurchaseOrderRepository;
 
 /**
  * Service for providing real-time dashboard data and live updates.
@@ -25,6 +32,11 @@ public class RealTimeDashboardService {
 
     private final ServerSentEventsService sseService;
     private final RealTimeNotificationService notificationService;
+    private final ProductRepository productRepository;
+    // private final WarehouseRepository warehouseRepository;
+    private final StockItemRepository stockItemRepository;
+    private final SalesOrderRepository salesOrderRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(3);
     private final Random random = new Random();
@@ -445,12 +457,65 @@ public class RealTimeDashboardService {
      * Get dashboard connection statistics.
      */
     public Map<String, Object> getDashboardStats() {
-        return Map.of(
-                "activeDashboards", dashboardDataCache.size(),
-                "totalMetrics", tenantMetrics.size(),
-                "lastUpdate", LocalDateTime.now(),
-                "timestamp", System.currentTimeMillis()
-        );
+        try {
+            // Get real data from database - aggregate across all tenants
+            long totalProducts = productRepository.count();
+            long totalWarehouses = 1; // Simplified for now
+            
+            // For tenant-specific metrics, we need to aggregate across all tenants
+            // This is a simplified approach - in production you'd want proper tenant aggregation
+            BigDecimal totalStockValue = BigDecimal.ZERO;
+            long totalLowStockItems = 0;
+            long totalPendingOrders = 0;
+            
+            // Get all unique tenant IDs from products
+            List<String> tenantIds = productRepository.findAll().stream()
+                    .map(product -> product.getTenantId())
+                    .distinct()
+                    .toList();
+            
+            for (String tenantId : tenantIds) {
+                try {
+                    totalStockValue = totalStockValue.add(stockItemRepository.calculateTotalInventoryValue(tenantId));
+                    totalLowStockItems += stockItemRepository.countLowStockProducts(tenantId);
+                    totalPendingOrders += salesOrderRepository.findByStatusAndTenantId("PENDING", tenantId).size();
+                } catch (Exception e) {
+                    log.warn("Error getting metrics for tenant: {}", tenantId, e);
+                }
+            }
+            
+            // For now, assume 1 active user per tenant (this would come from user service)
+            int activeUsers = tenantIds.size();
+            
+            return Map.of(
+                    "activeDashboards", dashboardDataCache.size(),
+                    "totalMetrics", tenantMetrics.size(),
+                    "lastUpdate", LocalDateTime.now(),
+                    "timestamp", System.currentTimeMillis(),
+                    // Add actual dashboard metrics from database
+                    "totalProducts", totalProducts,
+                    "activeWarehouses", totalWarehouses,
+                    "stockValue", totalStockValue.longValue(),
+                    "lowStockItems", totalLowStockItems,
+                    "activeUsers", activeUsers,
+                    "pendingOrders", totalPendingOrders
+            );
+        } catch (Exception e) {
+            log.error("Error getting dashboard stats from database", e);
+            // Fallback to basic stats
+            return Map.of(
+                    "activeDashboards", dashboardDataCache.size(),
+                    "totalMetrics", tenantMetrics.size(),
+                    "lastUpdate", LocalDateTime.now(),
+                    "timestamp", System.currentTimeMillis(),
+                    "totalProducts", 0,
+                    "activeWarehouses", 0,
+                    "stockValue", 0,
+                    "lowStockItems", 0,
+                    "activeUsers", 0,
+                    "pendingOrders", 0
+            );
+        }
     }
 
     /**

@@ -46,7 +46,7 @@ interface Role {
 }
 
 interface UserFormProps {
-  roles: Role[]
+  roles?: Role[]
   user?: any
   onSubmit: (data: UserFormData) => void
   onCancel: () => void
@@ -55,7 +55,7 @@ interface UserFormProps {
 }
 
 const UserForm: React.FC<UserFormProps> = ({ 
-  roles, 
+  roles = [], 
   user, 
   onSubmit, 
   onCancel, 

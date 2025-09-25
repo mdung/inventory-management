@@ -1,8 +1,21 @@
 import axios from 'axios'
 
+// Resolve API base URL with sensible fallbacks
+// Preference:
+// 1) VITE_API_BASE_URL (full base like http://host:port/api)
+// 2) VITE_API_URL + '/api' (if only root URL is provided)
+// 3) '/api' (vite proxy or same-origin backend)
+const envApiBase = (import.meta.env as any)?.VITE_API_BASE_URL as string | undefined
+const envApiRoot = (import.meta.env as any)?.VITE_API_URL as string | undefined
+
+const normalizedRoot = envApiRoot ? envApiRoot.replace(/\/$/, '') : undefined
+const resolvedBaseUrl = (envApiBase && envApiBase.replace(/\/$/, ''))
+  || (normalizedRoot ? `${normalizedRoot}/api` : undefined)
+  || '/api'
+
 // Create axios instance with base configuration
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: resolvedBaseUrl,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

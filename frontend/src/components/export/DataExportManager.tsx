@@ -359,23 +359,6 @@ const DataExportManager: React.FC<DataExportManagerProps> = ({
                     Clear Filters
                   </Button>
                 </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Status</Label>
-                    <Select
-                      value={exportConfig.filters.status || ''}
-                      onValueChange={(value) => handleConfigChange('filters', {
-                        ...exportConfig.filters,
-                        status: value
-                      })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="All Statuses" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">All Statuses</SelectItem>
-                        <SelectItem value="active">Active</SelectItem>
                         <SelectItem value="inactive">Inactive</SelectItem>
                         <SelectItem value="pending">Pending</SelectItem>
                       </SelectContent>
@@ -385,17 +368,17 @@ const DataExportManager: React.FC<DataExportManagerProps> = ({
                   <div className="space-y-2">
                     <Label>Category</Label>
                     <Select
-                      value={exportConfig.filters.category || ''}
+                      value={(exportConfig.filters.category ?? 'all') as string}
                       onValueChange={(value) => handleConfigChange('filters', {
                         ...exportConfig.filters,
-                        category: value
+                        category: value === 'all' ? undefined : value
                       })}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="All Categories" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Categories</SelectItem>
+                        <SelectItem value="all">All Categories</SelectItem>
                         <SelectItem value="electronics">Electronics</SelectItem>
                         <SelectItem value="clothing">Clothing</SelectItem>
                         <SelectItem value="books">Books</SelectItem>

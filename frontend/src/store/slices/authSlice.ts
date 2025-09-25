@@ -47,6 +47,10 @@ const authSlice = createSlice({
       // Store tokens in localStorage
       localStorage.setItem('accessToken', action.payload.token)
       localStorage.setItem('refreshToken', action.payload.refreshToken)
+      // Persist tenant for X-Tenant-ID header
+      if (action.payload.user?.tenantId) {
+        localStorage.setItem('tenantId', action.payload.user.tenantId)
+      }
     },
     loginFailure: (state, action: PayloadAction<string>) => {
       state.isLoading = false
@@ -66,6 +70,7 @@ const authSlice = createSlice({
       // Clear tokens from localStorage
       localStorage.removeItem('accessToken')
       localStorage.removeItem('refreshToken')
+      localStorage.removeItem('tenantId')
     },
     updateToken: (state, action: PayloadAction<string>) => {
       state.token = action.payload

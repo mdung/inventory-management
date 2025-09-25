@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { 
   Package, 
@@ -20,91 +20,157 @@ import {
   Area
 } from 'recharts'
 
-// Generate sample data for the chart based on time range
+import { api } from '../../services/api'
+import { useToast } from '@/hooks/use-toast'
+
+// Time range options for metrics
 type TimeRange = '7days' | '30days' | '3months' | 'year';
 
-const generateInventoryData = (range: TimeRange = '30days') => {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const now = new Date();
-  const currentMonth = now.getMonth();
-  const data = [];
-  
-  let dataPoints = 7; // Default to 7 days
-  let isDaily = true;
-  
-  switch (range) {
-    case '7days':
-      dataPoints = 7;
-      isDaily = true;
-      break;
-    case '30days':
-      dataPoints = 30;
-      isDaily = true;
-      break;
-    case '3months':
-      dataPoints = 12; // 12 weeks in 3 months
-      isDaily = false;
-      break;
-    case 'year':
-      dataPoints = 12; // 12 months
-      isDaily = false;
-      break;
-  }
-  
-  // Generate data points
-  for (let i = dataPoints - 1; i >= 0; i--) {
-    let label: string;
-    if (isDaily) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      label = `${date.getDate()} ${months[date.getMonth()].substring(0, 3)}`;
-    } else if (range === '3months') {
-      // For 3 months view, show weekly data
-      const weekDate = new Date();
-      weekDate.setDate(weekDate.getDate() - (i * 7));
-      label = `Week ${i + 1}`;
-    } else {
-      // For yearly view, show monthly data
-      const monthIndex = (currentMonth - (11 - i) + 12) % 12;
-      label = months[monthIndex];
-    }
-    
-    // More realistic data generation with some correlation between sales and inventory
-    const baseInventory = Math.floor(Math.random() * 1000) + 500;
-    const sales = Math.floor(Math.random() * 300) + 100;
-    const inventory = Math.max(0, baseInventory - (sales * (0.7 + Math.random() * 0.6)));
-    
-    data.push({
-      name: label,
-      inventory: Math.round(inventory),
-      sales: sales,
-    });
-  }
-  
-  return data;
+type StatsState = {
+  totalProducts: number
+  activeWarehouses: number
+  stockValue: number
+  lowStockItems: number
+  activeUsers: number
+  pendingOrders: number
 }
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate()
+  const { toast } = useToast()
   const [timeRange, setTimeRange] = React.useState<TimeRange>('30days')
-  const inventoryData = useMemo(() => generateInventoryData(timeRange), [timeRange])
-  
-  const stats = [
-    { name: 'Total Products', value: '1,234', icon: Package, change: '+12%', changeType: 'positive' },
-    { name: 'Active Warehouses', value: '8', icon: Warehouse, change: '+2', changeType: 'positive' },
-    { name: 'Stock Value', value: '$45,678', icon: DollarSign, change: '+8.2%', changeType: 'positive' },
-    { name: 'Low Stock Items', value: '23', icon: AlertTriangle, change: '-5', changeType: 'negative' },
-    { name: 'Active Users', value: '156', icon: Users, change: '+3', changeType: 'positive' },
-    { name: 'Pending Orders', value: '89', icon: ShoppingCart, change: '+15', changeType: 'positive' },
-  ]
+  const [inventoryData, setInventoryData] = useState<Array<{ name: string; inventory: number; sales: number }>>([])
 
-  const recentActivities = [
-    { id: 1, action: 'Product received', product: 'Laptop Pro X1', warehouse: 'Main Warehouse', time: '2 minutes ago' },
-    { id: 2, action: 'Order shipped', order: 'SO-2024-001', customer: 'Tech Corp', time: '15 minutes ago' },
-    { id: 3, action: 'Stock adjustment', product: 'Wireless Mouse', quantity: '-5', time: '1 hour ago' },
-    { id: 4, action: 'New product added', product: 'USB-C Cable', sku: 'USB-C-001', time: '2 hours ago' },
-    { id: 5, action: 'Purchase order created', po: 'PO-2024-015', supplier: 'Electronics Inc', time: '3 hours ago' },
-  ]
+  const [stats, setStats] = useState<StatsState | null>(null)
+  const [activities, setActivities] = useState<any[]>([])
+  const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string>('')
+  const [chartLoading, setChartLoading] = useState<boolean>(false)
+  const [chartError, setChartError] = useState<string>('')
+
+  // Fetch chart metrics (reusable for initial load, range changes, and retry)
+  const fetchChartMetrics = async () => {
+    const tenantId = localStorage.getItem('tenantId') || ''
+    if (!tenantId) {
+      setInventoryData([])
+      setChartError('')
+      return
+    }
+    setChartLoading(true)
+    setChartError('')
+    try {
+      const { startDate, endDate } = (() => {
+        const end = new Date()
+        const start = new Date()
+        switch (timeRange) {
+          case '7days':
+            start.setDate(end.getDate() - 6)
+            break
+          case '30days':
+            start.setDate(end.getDate() - 29)
+            break
+          case '3months':
+            start.setMonth(end.getMonth() - 3)
+            break
+          case 'year':
+            start.setFullYear(end.getFullYear() - 1)
+            break
+        }
+        return { startDate: start.toISOString(), endDate: end.toISOString() }
+      })()
+
+      const metricsRes = await api.get(`/v1/dashboard/metrics/${tenantId}`, {
+        params: { startDate, endDate }
+      })
+      const md = metricsRes?.data?.data || {}
+      const points = md.inventoryTrends || md.points || md.chart?.points || []
+      if (Array.isArray(points) && points.length > 0) {
+        const mapped = points.map((p: any, idx: number) => ({
+          name: p.name || p.label || `P${idx + 1}`,
+          inventory: Number(p.inventory ?? p.inventoryLevel ?? p.value ?? 0) || 0,
+          sales: Number(p.sales ?? p.salesVolume ?? p.secondValue ?? 0) || 0,
+        }))
+        setInventoryData(mapped)
+      } else {
+        setInventoryData([])
+      }
+    } catch (merr: any) {
+      const msg = merr?.message || 'Failed to load metrics'
+      setChartError(msg)
+      setInventoryData([])
+      toast({ title: 'Metrics Error', description: msg, variant: 'destructive' })
+    } finally {
+      setChartLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true)
+        setError('')
+
+        const tenantId = localStorage.getItem('tenantId') || ''
+
+        // 1) Aggregate stats
+        const statsRes = await api.get('/v1/dashboard/stats')
+        const s = statsRes?.data?.data || {}
+
+        // Defensive extraction with fallbacks to support current BE map keys
+        const extractNumber = (...keys: string[]) => {
+          for (const key of keys) {
+            const value = key.split('.').reduce<any>((acc, part) => (acc ? acc[part] : undefined), s)
+            const num = typeof value === 'number' ? value : Number(value)
+            if (!Number.isNaN(num) && num !== undefined) return num
+          }
+          return 0
+        }
+
+        // Map to UI KPIs with broad compatibility across possible BE payloads
+        const newStats: StatsState = {
+          // Some BE versions return only summary counters like totalMetrics; map them sensibly
+          totalProducts: extractNumber('totalProducts', 'productsCount', 'productCount', 'totalMetrics'),
+          activeWarehouses: extractNumber('activeWarehouses', 'warehousesActive', 'warehouseCount', 'activeDashboards'),
+          stockValue: extractNumber('stockValue', 'inventoryValue', 'financialMetrics.totalStockValue'),
+          lowStockItems: extractNumber('lowStockItems', 'inventoryMetrics.lowStockCount'),
+          activeUsers: extractNumber('activeUsers', 'usersActive', 'userCount'),
+          pendingOrders: extractNumber('pendingOrders', 'ordersPending', 'salesOrdersPending'),
+        }
+
+        setStats(newStats)
+
+        // 2) Time-series metrics for chart
+        if (tenantId) {
+          await fetchChartMetrics()
+
+          // 3) Recent activities
+          const activityRes = await api.get(`/v1/dashboard/activity/${tenantId}`)
+          const acts = activityRes?.data?.data
+          if (Array.isArray(acts)) {
+            setActivities(acts)
+          } else {
+            setActivities([])
+          }
+        } else {
+          // No tenant context; do not use demo data
+          setInventoryData([])
+          setActivities([])
+        }
+      } catch (err: any) {
+        setError(err?.message || 'Failed to load dashboard data')
+        // On error, do not show demo data
+        setInventoryData([])
+        setChartLoading(false)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchDashboardData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeRange])
+
+  const recentActivities = activities
 
   return (
     <div className="space-y-6">
@@ -116,7 +182,50 @@ const DashboardPage: React.FC = () => {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stats.map((stat) => {
+        {([
+          {
+            name: 'Total Products',
+            value: stats ? Intl.NumberFormat().format(stats.totalProducts) : (loading ? '...' : '0'),
+            icon: Package,
+            change: '',
+            changeType: 'positive' as const,
+          },
+          {
+            name: 'Active Warehouses',
+            value: stats ? Intl.NumberFormat().format(stats.activeWarehouses) : (loading ? '...' : '0'),
+            icon: Warehouse,
+            change: '',
+            changeType: 'positive' as const,
+          },
+          {
+            name: 'Stock Value',
+            value: stats ? `$${Intl.NumberFormat().format(stats.stockValue)}` : (loading ? '...' : '$0'),
+            icon: DollarSign,
+            change: '',
+            changeType: 'positive' as const,
+          },
+          {
+            name: 'Low Stock Items',
+            value: stats ? Intl.NumberFormat().format(stats.lowStockItems) : (loading ? '...' : '0'),
+            icon: AlertTriangle,
+            change: '',
+            changeType: 'negative' as const,
+          },
+          {
+            name: 'Active Users',
+            value: stats ? Intl.NumberFormat().format(stats.activeUsers) : (loading ? '...' : '0'),
+            icon: Users,
+            change: '',
+            changeType: 'positive' as const,
+          },
+          {
+            name: 'Pending Orders',
+            value: stats ? Intl.NumberFormat().format(stats.pendingOrders) : (loading ? '...' : '0'),
+            icon: ShoppingCart,
+            change: '',
+            changeType: 'positive' as const,
+          },
+        ]).map((stat) => {
           const Icon = stat.icon
           return (
             <div key={stat.name} className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border border-gray-200 dark:border-gray-700">
@@ -156,77 +265,102 @@ const DashboardPage: React.FC = () => {
                 <option value="3months">Last 3 months</option>
                 <option value="year">This year</option>
               </select>
+              <button
+                onClick={fetchChartMetrics}
+                disabled={chartLoading}
+                className="text-sm px-3 py-1.5 rounded border border-gray-300 dark:border-gray-600 text-blue-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+                aria-label="Retry loading metrics"
+                title="Retry"
+              >
+                {chartLoading ? 'Loading...' : 'Retry'}
+              </button>
             </div>
           </div>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={inventoryData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="colorInventory" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
-                  </linearGradient>
-                  <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                <XAxis 
-                  dataKey="name" 
-                  tick={{ fill: '#6b7280' }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                  tickLine={{ stroke: '#e5e7eb' }}
-                />
-                <YAxis 
-                  tick={{ fill: '#6b7280' }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                  tickLine={{ stroke: '#e5e7eb' }}
-                  tickFormatter={(value) => {
-                    if (value >= 1000) return `${value / 1000}k`;
-                    return value;
-                  }}
-                />
-                <Tooltip 
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    borderRadius: '0.5rem',
-                    borderColor: '#e5e7eb',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-                  }}
-                  formatter={(value, name) => [value, name === 'inventory' ? 'Inventory Level' : 'Sales Volume']}
-                  labelFormatter={(label) => {
-                    if (timeRange === '7days' || timeRange === '30days') {
-                      return `Date: ${label}`;
-                    } else if (timeRange === '3months') {
-                      return `Week: ${label}`;
-                    } else {
-                      return `Month: ${label}`;
-                    }
-                  }}
-                />
-                <Legend />
-                <Area 
-                  type="monotone" 
-                  dataKey="inventory" 
-                  name="Inventory Level" 
-                  stroke="#3b82f6" 
-                  fillOpacity={1} 
-                  fill="url(#colorInventory)" 
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="sales" 
-                  name="Sales Volume" 
-                  stroke="#10b981" 
-                  fillOpacity={1} 
-                  fill="url(#colorSales)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          {chartError && (
+            <div className="-mt-2 mb-2 text-xs text-red-600 dark:text-red-400">Failed to load metrics: {chartError}</div>
+          )}
+          <div className="h-80 relative">
+            {chartLoading && inventoryData.length === 0 ? (
+              <div className="h-full w-full flex items-center justify-center">
+                <div className="h-6 w-32 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" />
+              </div>
+            ) : inventoryData.length === 0 ? (
+              <div className="h-full w-full flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                No data to display for the selected range
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={inventoryData}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="colorInventory" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
+                    </linearGradient>
+                    <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                  <XAxis 
+                    dataKey="name" 
+                    tick={{ fill: '#6b7280' }}
+                    axisLine={{ stroke: '#e5e7eb' }}
+                    tickLine={{ stroke: '#e5e7eb' }}
+                  />
+                  <YAxis 
+                    tick={{ fill: '#6b7280' }}
+                    axisLine={{ stroke: '#e5e7eb' }}
+                    tickLine={{ stroke: '#e5e7eb' }}
+                    tickFormatter={(value) => {
+                      if (value >= 1000) return `${value / 1000}k`;
+                      return value;
+                    }}
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      borderRadius: '0.5rem',
+                      borderColor: '#e5e7eb',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                    }}
+                    formatter={(value, name) => [value as number, name === 'inventory' ? 'Inventory Level' : 'Sales Volume']}
+                    labelFormatter={(label) => {
+                      if (timeRange === '7days' || timeRange === '30days') {
+                        return `Date: ${label}`;
+                      } else if (timeRange === '3months') {
+                        return `Week: ${label}`;
+                      } else {
+                        return `Month: ${label}`;
+                      }
+                    }}
+                  />
+                  <Legend />
+                  <Area 
+                    type="monotone" 
+                    dataKey="inventory" 
+                    name="Inventory Level" 
+                    stroke="#3b82f6" 
+                    fillOpacity={1} 
+                    fill="url(#colorInventory)" 
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="sales" 
+                    name="Sales Volume" 
+                    stroke="#10b981" 
+                    fillOpacity={1} 
+                    fill="url(#colorSales)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+            {chartLoading && inventoryData.length > 0 && (
+              <div className="absolute top-2 right-2 text-xs text-gray-500 dark:text-gray-400">Updating…</div>
+            )}
           </div>
         </div>
 
