@@ -55,11 +55,15 @@ function App() {
       }>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="products/new" element={<ProductsPage isNew />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="warehouses" element={<WarehousesPage />} />
         <Route path="inventory" element={<InventoryPage />} />
+        <Route path="purchasing/new" element={<PurchasingPage isNew />} />
         <Route path="purchasing" element={<PurchasingPage />} />
+        <Route path="sales/new" element={<SalesPage isNew />} />
         <Route path="sales" element={<SalesPage />} />
+        <Route path="counting/new" element={<CountingPage isNew />} />
         <Route path="counting" element={<CountingPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="admin" element={<AdminPage />} />

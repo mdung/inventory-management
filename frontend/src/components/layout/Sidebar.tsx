@@ -58,7 +58,7 @@ const Sidebar: React.FC = () => {
         <ul className="space-y-2">
           {navigation.map((item) => {
             const Icon = item.icon
-            const isActive = location.pathname === item.href
+            const isActive = location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
             
             return (
               <li key={item.name}>
