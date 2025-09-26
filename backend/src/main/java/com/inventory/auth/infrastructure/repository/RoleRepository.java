@@ -30,8 +30,8 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
     @Query("SELECT r FROM Role r WHERE r.tenantId = :tenantId AND r.code IN :codes AND r.deletedAt IS NULL")
     List<Role> findByTenantIdAndCodesIn(@Param("tenantId") String tenantId, @Param("codes") List<String> codes);
 
-    @Query("SELECT r FROM Role r WHERE r.tenantId = :tenantId AND r.name LIKE %:searchTerm% OR r.description LIKE %:searchTerm% AND r.deletedAt IS NULL")
-    Page<Role> searchRoles(@Param("tenantId") String tenantId, @Param("searchTerm") String searchTerm, Pageable pageable);
+    @Query("SELECT r FROM Role r WHERE r.tenantId = :tenantId AND (r.name LIKE :searchLike OR r.description LIKE :searchLike) AND r.deletedAt IS NULL")
+    Page<Role> searchRoles(@Param("tenantId") String tenantId, @Param("searchLike") String searchLike, Pageable pageable);
 
     boolean existsByTenantIdAndCode(String tenantId, String code);
 }

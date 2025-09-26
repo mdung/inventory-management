@@ -306,7 +306,7 @@ public class BarcodeGenerationService {
             Pageable pageable
     ) {
         return barcodeRepository.findBySearchCriteria(
-                tenantId, entityType, barcodeType, barcodeFormat, isActive, isVerified, searchTerm, pageable);
+                tenantId, entityType, barcodeType, barcodeFormat, isActive, isVerified, likeOrNull(searchTerm), pageable);
     }
 
     /**
@@ -487,4 +487,15 @@ public class BarcodeGenerationService {
             long productBarcodes,
             long locationBarcodes
     ) {}
+
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
+    }
 }

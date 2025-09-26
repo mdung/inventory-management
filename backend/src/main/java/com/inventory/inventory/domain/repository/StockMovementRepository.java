@@ -164,11 +164,11 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
      */
     @Query("SELECT sm FROM StockMovement sm " +
            "WHERE sm.tenantId = :tenantId " +
-           "AND (LOWER(sm.notes) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
-           "OR LOWER(CONCAT(COALESCE(sm.referenceType,''), ':', COALESCE(CAST(sm.referenceId as string),''))) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
+           "AND (LOWER(sm.notes) LIKE :searchLike " +
+           "OR LOWER(CONCAT(COALESCE(sm.referenceType,''), ':', COALESCE(CAST(sm.referenceId as string),''))) LIKE :searchLike) " +
            "ORDER BY sm.movementDate DESC")
     List<StockMovement> findBySearchTerm(
-            @Param("searchTerm") String searchTerm,
+            @Param("searchLike") String searchLike,
             @Param("tenantId") String tenantId
     );
 

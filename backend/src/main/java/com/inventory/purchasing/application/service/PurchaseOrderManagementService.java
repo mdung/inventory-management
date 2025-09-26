@@ -51,7 +51,7 @@ public class PurchaseOrderManagementService {
                 searchRequest.getStatus(),
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
-                searchRequest.getPoNumber(),
+                likeOrNull(searchRequest.getPoNumber()),
                 tenantId,
                 pageable
         );
@@ -412,5 +412,16 @@ public class PurchaseOrderManagementService {
     // FIX 5: Map MovementType enum
     private com.inventory.inventory.domain.entity.StockMovement.MovementType mapMovementType(MovementType movementType) {
         return com.inventory.inventory.domain.entity.StockMovement.MovementType.valueOf(movementType.name());
+    }
+
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
     }
 }

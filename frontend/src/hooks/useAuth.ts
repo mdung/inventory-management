@@ -19,7 +19,7 @@ export interface LoginResult {
 export const useAuth = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { user, token, loading, error } = useSelector((state: RootState) => state.auth)
+  const { user, token, isLoading: loading, error } = useSelector((state: RootState) => state.auth)
 
   const login = useCallback(async (credentials: LoginCredentials): Promise<LoginResult> => {
     try {
@@ -43,7 +43,7 @@ export const useAuth = () => {
           refreshToken: data.refreshToken
         }))
         
-        navigate('/dashboard')
+        navigate('/products')
         return { success: true }
       } else {
         dispatch(loginFailure(response.data.message || 'Login failed'))

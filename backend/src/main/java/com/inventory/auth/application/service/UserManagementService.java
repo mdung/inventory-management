@@ -130,7 +130,7 @@ public class UserManagementService {
     }
 
     public Page<UserResponse> searchUsers(String tenantId, String searchTerm, Pageable pageable) {
-        Page<User> users = userRepository.searchUsers(tenantId, searchTerm, pageable);
+        Page<User> users = userRepository.searchUsers(tenantId, likeOrNull(searchTerm), pageable);
         return users.map(this::mapToUserResponse);
     }
 
@@ -180,5 +180,16 @@ public class UserManagementService {
             .twoFactorEnabled(user.getTwoFactorEnabled())
             .roleIds(user.getRoles().stream().map(role -> role.getId()).collect(Collectors.toSet()))
             .build();
+    }
+
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
     }
 }

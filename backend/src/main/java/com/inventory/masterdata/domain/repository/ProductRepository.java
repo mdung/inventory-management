@@ -82,16 +82,16 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
      * Find products by search criteria with pagination.
      */
     @Query("SELECT p FROM Product p WHERE " +
-           "(:name IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
-           "(:sku IS NULL OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :sku, '%'))) AND " +
+           "(:nameLike IS NULL OR LOWER(p.name) LIKE :nameLike) AND " +
+           "(:skuLike IS NULL OR LOWER(p.sku) LIKE :skuLike) AND " +
            "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
            "(:brandId IS NULL OR p.brand.id = :brandId) AND " +
            "(:status IS NULL OR (:status = 'ACTIVE' AND p.isActive = true) OR (:status = 'INACTIVE' AND p.isActive = false)) AND " +
            "(:activeOnly IS NULL OR (:activeOnly = true AND p.isActive = true)) AND " +
            "p.tenantId = :tenantId")
     Page<Product> findBySearchCriteria(
-            @Param("name") String name,
-            @Param("sku") String sku,
+            @Param("nameLike") String nameLike,
+            @Param("skuLike") String skuLike,
             @Param("categoryId") UUID categoryId,
             @Param("brandId") UUID brandId,
             @Param("status") String status,

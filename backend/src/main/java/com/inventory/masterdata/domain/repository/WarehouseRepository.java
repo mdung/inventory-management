@@ -45,13 +45,13 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
      * Find warehouses by search criteria with pagination.
      */
     @Query("SELECT w FROM Warehouse w WHERE " +
-           "(:code IS NULL OR LOWER(w.code) LIKE LOWER(CONCAT('%', :code, '%'))) AND " +
-           "(:name IS NULL OR LOWER(w.name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
+           "(:codeLike IS NULL OR LOWER(w.code) LIKE :codeLike) AND " +
+           "(:nameLike IS NULL OR LOWER(w.name) LIKE :nameLike) AND " +
            "(:activeOnly IS NULL OR (:activeOnly = true AND w.isActive = true)) AND " +
            "w.tenantId = :tenantId")
     Page<Warehouse> findBySearchCriteria(
-            @Param("code") String code,
-            @Param("name") String name,
+            @Param("codeLike") String codeLike,
+            @Param("nameLike") String nameLike,
             @Param("activeOnly") Boolean activeOnly,
             @Param("tenantId") String tenantId,
             Pageable pageable

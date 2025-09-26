@@ -34,7 +34,13 @@ public class WarehouseManagementService {
         log.debug("Searching warehouses with criteria: name={}, status={} for tenant: {}", name, status, tenantId);
         
         Boolean activeOnly = status != null ? "ACTIVE".equals(status) : null;
-        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(name, name, activeOnly, tenantId, pageable);
+        Page<Warehouse> warehouses = warehouseRepository.findBySearchCriteria(
+                likeOrNull(name), 
+                likeOrNull(name), 
+                activeOnly, 
+                tenantId, 
+                pageable
+        );
         
         return warehouses.map(this::mapToWarehouseResponse);
     }
@@ -241,6 +247,17 @@ public class WarehouseManagementService {
                 .createdAt(warehouse.getCreatedAt())
                 .updatedAt(warehouse.getUpdatedAt())
                 .build();
+    }
+
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
     }
 
     private LocationResponse mapToLocationResponse(Location location) {

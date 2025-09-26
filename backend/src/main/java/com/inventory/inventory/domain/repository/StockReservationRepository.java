@@ -162,11 +162,11 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
      */
     @Query("SELECT sr FROM StockReservation sr " +
            "WHERE sr.tenantId = :tenantId " +
-           "AND (LOWER(sr.notes) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
-           "OR LOWER(sr.referenceType) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
+           "AND (LOWER(sr.notes) LIKE :searchLike " +
+           "OR LOWER(sr.referenceType) LIKE :searchLike) " +
            "ORDER BY sr.reservedAt DESC")
     List<StockReservation> findBySearchTerm(
-            @Param("searchTerm") String searchTerm,
+            @Param("searchLike") String searchLike,
             @Param("tenantId") String tenantId
     );
 

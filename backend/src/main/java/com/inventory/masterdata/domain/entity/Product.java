@@ -58,7 +58,7 @@ public class Product extends BaseEntity implements TenantAware {
     private String barcode;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "costing_method", nullable = false)
+    @Column(name = "cost_method", nullable = false)
     private CostingMethod costingMethod;
 
     @Column(name = "track_lots", nullable = false)

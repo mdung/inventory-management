@@ -31,14 +31,14 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
            "(:status IS NULL OR po.status = :status) AND " +
            "(:dateFrom IS NULL OR po.orderDate >= :dateFrom) AND " +
            "(:dateTo IS NULL OR po.orderDate <= :dateTo) AND " +
-           "(:poNumber IS NULL OR po.poNumber LIKE %:poNumber%) AND " +
+           "(:poNumberLike IS NULL OR po.poNumber LIKE :poNumberLike) AND " +
            "po.tenantId = :tenantId")
     Page<PurchaseOrder> findBySearchCriteria(
             @Param("supplierId") UUID supplierId,
             @Param("status") String status,
             @Param("dateFrom") LocalDate dateFrom,
             @Param("dateTo") LocalDate dateTo,
-            @Param("poNumber") String poNumber,
+            @Param("poNumberLike") String poNumberLike,
             @Param("tenantId") String tenantId,
             Pageable pageable
     );

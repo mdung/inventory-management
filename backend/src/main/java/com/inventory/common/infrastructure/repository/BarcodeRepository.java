@@ -99,8 +99,8 @@ public interface BarcodeRepository extends JpaRepository<Barcode, UUID> {
            "AND (:barcodeFormat IS NULL OR b.barcodeFormat = :barcodeFormat) " +
            "AND (:isActive IS NULL OR b.isActive = :isActive) " +
            "AND (:isVerified IS NULL OR b.isVerified = :isVerified) " +
-           "AND (:searchTerm IS NULL OR b.barcodeValue LIKE %:searchTerm% " +
-           "OR b.description LIKE %:searchTerm%) " +
+           "AND (:searchLike IS NULL OR b.barcodeValue LIKE :searchLike " +
+           "OR b.description LIKE :searchLike) " +
            "ORDER BY b.createdAt DESC")
     Page<Barcode> findBySearchCriteria(
             @Param("tenantId") String tenantId,
@@ -109,7 +109,7 @@ public interface BarcodeRepository extends JpaRepository<Barcode, UUID> {
             @Param("barcodeFormat") Barcode.BarcodeFormat barcodeFormat,
             @Param("isActive") Boolean isActive,
             @Param("isVerified") Boolean isVerified,
-            @Param("searchTerm") String searchTerm,
+            @Param("searchLike") String searchLike,
             Pageable pageable);
 
     /**

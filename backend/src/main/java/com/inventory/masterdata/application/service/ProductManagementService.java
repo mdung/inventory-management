@@ -42,8 +42,8 @@ public class ProductManagementService {
         log.debug("Searching products with criteria: {} for tenant: {}", searchRequest, tenantId);
         
         Page<Product> products = productRepository.findBySearchCriteria(
-                searchRequest.getName(),
-                searchRequest.getSku(),
+                likeOrNull(searchRequest.getName()),
+                likeOrNull(searchRequest.getSku()),
                 searchRequest.getCategoryId(),
                 searchRequest.getBrandId(),
                 searchRequest.getStatus(),
@@ -294,6 +294,17 @@ public class ProductManagementService {
         }
     }
 
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
+    }
+
     private ProductResponse mapToProductResponse(Product product) {
         return ProductResponse.builder()
                 .id(product.getId())
@@ -305,7 +316,7 @@ public class ProductManagementService {
                 .categoryId(product.getCategory() != null ? product.getCategory().getId() : null)
                 .categoryName(product.getCategory() != null ? product.getCategory().getName() : null)
                 .unitOfMeasure(product.getUnitOfMeasure())
-                .costingMethod(product.getCostingMethod().name())
+                .costingMethod(product.getCostingMethod() != null ? product.getCostingMethod().name() : null)
                 .standardCost(product.getStandardCost())
                 .listPrice(product.getSellingPrice())
                 .minOrderQuantity(product.getMinStockLevel())

@@ -52,7 +52,7 @@ public class SalesOrderManagementService {
                 searchRequest.getStatus(),
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
-                searchRequest.getOrderNumber(),
+                likeOrNull(searchRequest.getOrderNumber()),
                 tenantId,
                 pageable
         );
@@ -386,5 +386,16 @@ public class SalesOrderManagementService {
                 .totalPrice(line.getUnitPrice().multiply(line.getQuantity()))
                 .notes(line.getNotes())
                 .build();
+    }
+
+    /**
+     * Helper method to convert search parameters to LIKE patterns.
+     * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
+     */
+    private static String likeOrNull(String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        return "%" + s.trim().toLowerCase() + "%";
     }
 }

@@ -31,14 +31,14 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
            "(:status IS NULL OR so.status = :status) AND " +
            "(:dateFrom IS NULL OR so.orderDate >= :dateFrom) AND " +
            "(:dateTo IS NULL OR so.orderDate <= :dateTo) AND " +
-           "(:soNumber IS NULL OR so.soNumber LIKE %:soNumber%) AND " +
+           "(:soNumberLike IS NULL OR so.soNumber LIKE :soNumberLike) AND " +
            "so.tenantId = :tenantId")
     Page<SalesOrder> findBySearchCriteria(
             @Param("customerId") UUID customerId,
             @Param("status") String status,
             @Param("dateFrom") LocalDate dateFrom,
             @Param("dateTo") LocalDate dateTo,
-            @Param("soNumber") String soNumber,
+            @Param("soNumberLike") String soNumberLike,
             @Param("tenantId") String tenantId,
             Pageable pageable
     );

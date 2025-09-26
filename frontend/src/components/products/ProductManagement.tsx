@@ -9,76 +9,79 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import ProductForm from './ProductForm'
 import ProductTable from './ProductTable'
+import { productApi, type ProductResponse } from '@/services/productApi'
 
-interface Product {
+// View model aligned with ProductTable expectations
+interface TableProduct {
   id: string
-  name: string
   sku: string
-  category: string
-  status: 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED'
-  price: number
-  cost: number
-  stockLevel: number
-  reorderPoint: number
-  supplier: string
-  lastUpdated: string
+  name: string
+  description?: string
+  categoryName?: string
+  unitOfMeasure: string
+  standardCost?: number
+  sellingPrice?: number
+  minStockLevel?: number
+  maxStockLevel?: number
+  reorderPoint?: number
+  isActive: boolean
+  trackLots: boolean
+  trackSerials: boolean
+  trackExpiry: boolean
+  createdAt: string
+  updatedAt: string
 }
 
 const ProductManagement: React.FC = () => {
-  const [products, setProducts] = useState<Product[]>([])
-  const [filteredProducts, setFilteredProducts] = useState<Product[]>([])
+  const [products, setProducts] = useState<TableProduct[]>([])
+  const [filteredProducts, setFilteredProducts] = useState<TableProduct[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [editingProduct, setEditingProduct] = useState<TableProduct | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  // Mock data - replace with actual API calls
+  // Fetch products from backend
   useEffect(() => {
-    const mockProducts: Product[] = [
-      {
-        id: '1',
-        name: 'Laptop Dell XPS 13',
-        sku: 'LAP-DELL-XPS13-001',
-        category: 'Electronics',
-        status: 'ACTIVE',
-        price: 1299.99,
-        cost: 899.99,
-        stockLevel: 25,
-        reorderPoint: 10,
-        supplier: 'Dell Inc.',
-        lastUpdated: '2024-01-15'
-      },
-      {
-        id: '2',
-        name: 'Wireless Mouse Logitech MX Master',
-        sku: 'ACC-LOG-MXMASTER-001',
-        category: 'Accessories',
-        status: 'ACTIVE',
-        price: 79.99,
-        cost: 45.99,
-        stockLevel: 150,
-        reorderPoint: 30,
-        supplier: 'Logitech',
-        lastUpdated: '2024-01-14'
-      },
-      {
-        id: '3',
-        name: 'USB-C Cable 3.1',
-        sku: 'CAB-USB-C-31-001',
-        category: 'Cables',
-        status: 'ACTIVE',
-        price: 19.99,
-        cost: 8.99,
-        stockLevel: 8,
-        reorderPoint: 20,
-        supplier: 'CableCo',
-        lastUpdated: '2024-01-13'
+    let isMounted = true
+    const fetchProducts = async () => {
+      try {
+        setIsLoading(true)
+        const res = await productApi.search({}, 0, 50)
+        const page = res.data.data
+        const items: ProductResponse[] = page?.content ?? []
+        const mapped: TableProduct[] = items.map(p => ({
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          description: p.description,
+          categoryName: p.categoryName,
+          unitOfMeasure: p.unitOfMeasure || '-',
+          standardCost: p.standardCost as unknown as number | undefined,
+          sellingPrice: p.listPrice as unknown as number | undefined,
+          minStockLevel: undefined,
+          maxStockLevel: undefined,
+          reorderPoint: (p.reorderPoint as unknown as number) ?? undefined,
+          isActive: (p.status ?? 'ACTIVE') === 'ACTIVE',
+          trackLots: !!p.isLotTracked,
+          trackSerials: !!p.isSerialized,
+          trackExpiry: !!p.isExpiryTracked,
+          createdAt: p.createdAt ? String(p.createdAt) : new Date().toISOString(),
+          updatedAt: p.updatedAt ? String(p.updatedAt) : new Date().toISOString(),
+        }))
+        if (!isMounted) return
+        setProducts(mapped)
+        setFilteredProducts(mapped)
+      } catch (e) {
+        // If API fails, keep empty state
+        console.error('Failed to load products', e)
+      } finally {
+        if (isMounted) setIsLoading(false)
       }
-    ]
-    setProducts(mockProducts)
-    setFilteredProducts(mockProducts)
+    }
+    fetchProducts()
+    return () => { isMounted = false }
   }, [])
 
   // Filter products based on search and filters
@@ -88,17 +91,17 @@ const ProductManagement: React.FC = () => {
     if (searchTerm) {
       filtered = filtered.filter(product =>
         product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.supplier.toLowerCase().includes(searchTerm.toLowerCase())
+        product.sku.toLowerCase().includes(searchTerm.toLowerCase())
       )
     }
 
     if (categoryFilter && categoryFilter !== 'all') {
-      filtered = filtered.filter(product => product.category === categoryFilter)
+      filtered = filtered.filter(product => (product.categoryName || '') === categoryFilter)
     }
 
     if (statusFilter && statusFilter !== 'all') {
-      filtered = filtered.filter(product => product.status === statusFilter)
+      const wantActive = statusFilter === 'active'
+      filtered = filtered.filter(product => product.isActive === wantActive)
     }
 
     setFilteredProducts(filtered)
@@ -145,14 +148,12 @@ const ProductManagement: React.FC = () => {
     console.log('Importing products...')
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
+  const getStatusColor = (isActive: boolean) => {
+    switch (isActive ? 'ACTIVE' : 'INACTIVE') {
       case 'ACTIVE':
         return 'bg-green-100 text-green-800'
       case 'INACTIVE':
         return 'bg-gray-100 text-gray-800'
-      case 'DISCONTINUED':
-        return 'bg-red-100 text-red-800'
       default:
         return 'bg-gray-100 text-gray-800'
     }
@@ -164,8 +165,8 @@ const ProductManagement: React.FC = () => {
     return { status: 'In Stock', color: 'text-green-600' }
   }
 
-  const categories = ['Electronics', 'Accessories', 'Cables', 'Software', 'Office Supplies']
-  const statuses = ['ACTIVE', 'INACTIVE', 'DISCONTINUED']
+  const categories = ['all', ...Array.from(new Set(products.map(p => p.categoryName).filter(Boolean))) as string[]]
+  const statuses = ['all', 'active', 'inactive']
 
   return (
     <div className="space-y-6">
@@ -244,9 +245,12 @@ const ProductManagement: React.FC = () => {
 
         <TabsContent value="table" className="space-y-4">
           <ProductTable
-            products={filteredProducts}
-            onEdit={handleEditProduct}
+            products={filteredProducts as any}
+            onEdit={handleEditProduct as any}
             onDelete={handleDeleteProduct}
+            onView={(p: any) => setEditingProduct(p)}
+            onCreate={handleAddProduct}
+            isLoading={isLoading}
           />
         </TabsContent>
 
@@ -260,39 +264,19 @@ const ProductManagement: React.FC = () => {
                       <CardTitle className="text-lg">{product.name}</CardTitle>
                       <p className="text-sm text-muted-foreground">{product.sku}</p>
                     </div>
-                    <Badge className={getStatusColor(product.status)}>
-                      {product.status}
+                    <Badge className={getStatusColor(product.isActive)}>
+                      {product.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span>Category:</span>
-                    <span className="font-medium">{product.category}</span>
+                    <span className="font-medium">{product.categoryName || '-'}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Price:</span>
-                    <span className="font-medium">${product.price.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Stock:</span>
-                    <span className={`font-medium ${getStockStatus(product.stockLevel, product.reorderPoint).color}`}>
-                      {product.stockLevel}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Supplier:</span>
-                    <span className="font-medium">{product.supplier}</span>
-                  </div>
-                  <div className="pt-2 flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => handleEditProduct(product)}
-                    >
-                      Edit
-                    </Button>
+                    <span className="font-medium">{product.sellingPrice !== undefined ? `$${product.sellingPrice.toFixed(2)}` : '-'}</span>
                     <Button
                       variant="outline"
                       size="sm"
@@ -317,46 +301,7 @@ const ProductManagement: React.FC = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{products.length}</div>
                 <p className="text-xs text-muted-foreground">
-                  {products.filter(p => p.status === 'ACTIVE').length} active
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Low Stock Items</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-orange-600">
-                  {products.filter(p => p.stockLevel <= p.reorderPoint).length}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Need reordering
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Out of Stock</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-red-600">
-                  {products.filter(p => p.stockLevel === 0).length}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Zero inventory
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Value</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  ${products.reduce((sum, p) => sum + (p.stockLevel * p.cost), 0).toFixed(2)}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  At cost
+                  {products.filter(p => p.isActive).length} active
                 </p>
               </CardContent>
             </Card>

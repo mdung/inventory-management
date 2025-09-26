@@ -41,8 +41,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT COUNT(u) FROM User u WHERE u.tenantId = :tenantId AND u.deletedAt IS NULL")
     long countByTenantId(@Param("tenantId") String tenantId);
 
-    @Query("SELECT u FROM User u WHERE u.tenantId = :tenantId AND u.username LIKE %:searchTerm% OR u.email LIKE %:searchTerm% OR u.firstName LIKE %:searchTerm% OR u.lastName LIKE %:searchTerm% AND u.deletedAt IS NULL")
-    Page<User> searchUsers(@Param("tenantId") String tenantId, @Param("searchTerm") String searchTerm, Pageable pageable);
+    @Query("SELECT u FROM User u WHERE u.tenantId = :tenantId AND (u.username LIKE :searchLike OR u.email LIKE :searchLike OR u.firstName LIKE :searchLike OR u.lastName LIKE :searchLike) AND u.deletedAt IS NULL")
+    Page<User> searchUsers(@Param("tenantId") String tenantId, @Param("searchLike") String searchLike, Pageable pageable);
 
     boolean existsByTenantIdAndUsername(String tenantId, String username);
 
