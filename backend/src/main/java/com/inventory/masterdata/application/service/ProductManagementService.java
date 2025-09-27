@@ -38,23 +38,36 @@ public class ProductManagementService {
     private final ProductCategoryRepository productCategoryRepository;
 
     @Transactional(readOnly = true)
-    public Page<ProductResponse> searchProducts(ProductSearchRequest searchRequest, Pageable pageable, String tenantId) {
-        log.debug("Searching products with criteria: {} for tenant: {}", searchRequest, tenantId);
+    public Page<ProductResponse> searchProducts(ProductSearchRequest req, Pageable pageable, String tenantId) {
+        log.debug("Searching products with criteria: {} for tenant: {}", req, tenantId);
+
+        final Boolean activeOnly =
+                (req.getStatus() != null && "ACTIVE".equalsIgnoreCase(req.getStatus()))
+                        ? Boolean.TRUE : null;
 
         Page<Product> products = productRepository.findBySearchCriteria(
+                likeOrNull(req.getName()),
+                likeOrNull(req.getSku()),
+
+                // category: pass same value to the pair
+                req.getCategoryId(),  // categoryIdNull (used in IS NULL)
+                req.getCategoryId(),  // categoryIdEq   (used in =)
+
+                // brand: pass same value to the pair
+                req.getBrandId(),     // brandIdNull
+                req.getBrandId(),     // brandIdEq
+
+                req.getStatus(),
+                activeOnly,
                 tenantId,
-                likeOrNull(searchRequest.getName()),
-                likeOrNull(searchRequest.getSku()),
-                searchRequest.getCategoryId(),
-                searchRequest.getBrandId(),
-                searchRequest.getStatus(),
-                Boolean.valueOf("ACTIVE".equals(searchRequest.getStatus())), // or compute activeOnly separately
                 pageable
         );
 
-
         return products.map(this::mapToProductResponse);
     }
+
+
+
 
     @Transactional(readOnly = true)
     @Cacheable(value = "product-cache", key = "#tenantId + ':' + #productId", unless = "#result == null")
