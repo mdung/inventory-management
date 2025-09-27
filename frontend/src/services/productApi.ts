@@ -59,4 +59,8 @@ export const productApi = {
       { params: { ...params, page, size } }
     )
   },
+  
+  getProductById: (id: string) => {
+    return api.get<ApiResponse<ProductResponse>>(`/v1/products/${id}`)
+  },
 }

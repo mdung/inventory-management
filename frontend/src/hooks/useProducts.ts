@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { productApi as realProductApi } from '@/services/productApi'
 
 // Types
 export interface Product {
@@ -458,7 +459,10 @@ export const useProduct = (id: string) => {
     refetch
   } = useQuery({
     queryKey: ['product', id],
-    queryFn: () => productApi.getProductById(id),
+    queryFn: async () => {
+      const response = await realProductApi.getProductById(id)
+      return response.data.data
+    },
     enabled: !!id,
     staleTime: 5 * 60 * 1000, // 5 minutes
   })

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Plus, Search, Filter, Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,6 +34,7 @@ interface TableProduct {
 }
 
 const ProductManagement: React.FC = () => {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<TableProduct[]>([])
   const [filteredProducts, setFilteredProducts] = useState<TableProduct[]>([])
   const [searchTerm, setSearchTerm] = useState('')
@@ -119,6 +121,10 @@ const ProductManagement: React.FC = () => {
 
   const handleDeleteProduct = (productId: string) => {
     setProducts(products.filter(p => p.id !== productId))
+  }
+
+  const handleViewProduct = (product: TableProduct) => {
+    navigate(`/products/${product.id}`)
   }
 
   const handleFormSubmit = (productData: any) => {
@@ -248,7 +254,7 @@ const ProductManagement: React.FC = () => {
             products={filteredProducts as any}
             onEdit={handleEditProduct as any}
             onDelete={handleDeleteProduct}
-            onView={(p: any) => setEditingProduct(p)}
+            onView={handleViewProduct}
             onCreate={handleAddProduct}
             isLoading={isLoading}
           />

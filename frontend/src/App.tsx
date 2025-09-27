@@ -6,6 +6,7 @@ import Layout from './components/layout/Layout'
 import LoginPage from './pages/auth/LoginPage'
 import DashboardPage from './pages/dashboard/DashboardPage'
 import ProductsPage from './pages/products/ProductsPage'
+import ProductDetailPage from './pages/products/ProductDetailPage'
 import WarehousesPage from './pages/warehouses/WarehousesPage'
 import InventoryPage from './pages/inventory/InventoryPage'
 import PurchasingPage from './pages/purchasing/PurchasingPage'
@@ -56,6 +57,7 @@ function App() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="products/new" element={<ProductsPage isNew />} />
+        <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="warehouses" element={<WarehousesPage />} />
         <Route path="inventory" element={<InventoryPage />} />

@@ -21,7 +21,7 @@ public class CacheConfig {
     public static final String INVENTORY_CACHE = "inventory-cache";
     public static final String USER_CACHE = "user-cache";
     
-    @Bean
+    /*@Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
         // Default cache configuration
         RedisCacheConfiguration defaultCacheConfig = RedisCacheConfiguration.defaultCacheConfig()
@@ -47,5 +47,5 @@ public class CacheConfig {
                 .withInitialCacheConfigurations(cacheConfigurations)
                 .transactionAware()
                 .build();
-    }
+    }*/
 }
