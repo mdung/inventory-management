@@ -81,24 +81,34 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     /**
      * Find products by search criteria with pagination.
      */
-    @Query("SELECT p FROM Product p WHERE " +
-           "(:nameLike IS NULL OR LOWER(p.name) LIKE :nameLike) AND " +
-           "(:skuLike IS NULL OR LOWER(p.sku) LIKE :skuLike) AND " +
-           "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
-           "(:brandId IS NULL OR p.brand.id = :brandId) AND " +
-           "(:status IS NULL OR (:status = 'ACTIVE' AND p.isActive = true) OR (:status = 'INACTIVE' AND p.isActive = false)) AND " +
-           "(:activeOnly IS NULL OR (:activeOnly = true AND p.isActive = true)) AND " +
-           "p.tenantId = :tenantId")
+    @Query("""
+       SELECT p FROM Product p
+       WHERE
+           (:nameLike IS NULL OR LOWER(p.name) LIKE :nameLike)
+       AND (:skuLike IS NULL OR LOWER(p.sku) LIKE :skuLike)
+       AND (COALESCE(:categoryId, p.category.id) = p.category.id)
+       AND (COALESCE(:brandId, p.brand.id) = p.brand.id)
+       AND (
+             :status IS NULL
+             OR (:status = 'ACTIVE'   AND p.isActive = true)
+             OR (:status = 'INACTIVE' AND p.isActive = false)
+           )
+       AND (:activeOnly IS NULL OR (:activeOnly = true AND p.isActive = true))
+       AND p.tenantId = :tenantId
+       """)
     Page<Product> findBySearchCriteria(
+            @Param("tenantId") String tenantId,
             @Param("nameLike") String nameLike,
             @Param("skuLike") String skuLike,
             @Param("categoryId") UUID categoryId,
             @Param("brandId") UUID brandId,
             @Param("status") String status,
             @Param("activeOnly") Boolean activeOnly,
-            @Param("tenantId") String tenantId,
             Pageable pageable
     );
+
+
+
 
     /**
      * Count products by tenant.

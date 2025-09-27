@@ -40,18 +40,19 @@ public class ProductManagementService {
     @Transactional(readOnly = true)
     public Page<ProductResponse> searchProducts(ProductSearchRequest searchRequest, Pageable pageable, String tenantId) {
         log.debug("Searching products with criteria: {} for tenant: {}", searchRequest, tenantId);
-        
+
         Page<Product> products = productRepository.findBySearchCriteria(
+                tenantId,
                 likeOrNull(searchRequest.getName()),
                 likeOrNull(searchRequest.getSku()),
                 searchRequest.getCategoryId(),
                 searchRequest.getBrandId(),
                 searchRequest.getStatus(),
-                searchRequest.getStatus() != null && "ACTIVE".equals(searchRequest.getStatus()),
-                tenantId,
+                Boolean.valueOf("ACTIVE".equals(searchRequest.getStatus())), // or compute activeOnly separately
                 pageable
         );
-        
+
+
         return products.map(this::mapToProductResponse);
     }
 
