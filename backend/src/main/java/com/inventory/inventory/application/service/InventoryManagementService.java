@@ -218,7 +218,7 @@ public class InventoryManagementService {
         log.debug("Getting inventory summary for tenant: {}", tenantId);
         
         long totalProducts = stockItemRepository.countByTenantId(tenantId);
-        long activeProducts = stockItemRepository.countByIsActiveAndTenantId(true, tenantId);
+        long activeProducts = stockItemRepository.countByStatusAndTenantId("ACTIVE", tenantId);
         long lowStockProducts = stockItemRepository.countLowStockProducts(tenantId);
         
         BigDecimal totalValue = stockItemRepository.calculateTotalInventoryValue(tenantId);
@@ -275,7 +275,7 @@ public class InventoryManagementService {
                 .quantityReserved(stockItem.getReservedQuantity())
                 .availableQuantity(stockItem.getAvailableQuantity())
                 .status(stockItem.isActive() ? "ACTIVE" : "INACTIVE")
-                .lastMovementDate(stockItem.getLastMovementDate() != null ? stockItem.getLastMovementDate().atStartOfDay() : null)
+                .lastMovementDate(stockItem.getLastMovementDate())
                 .createdAt(stockItem.getCreatedAt())
                 .updatedAt(stockItem.getUpdatedAt())
                 .build();

@@ -13,6 +13,7 @@ import org.hibernate.annotations.Where;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -49,43 +50,43 @@ public class StockItem extends BaseEntity implements TenantAware {
     @JoinColumn(name = "location_id")
     private Location location;
 
-    @Column(name = "lot_number", length = 100)
+    @Column(name = "lot_no", length = 100)
     private String lotNumber;
 
-    @Column(name = "serial_number", length = 100)
+    @Column(name = "serial_no", length = 100)
     private String serialNumber;
 
     @Column(name = "expiry_date")
     private LocalDate expiryDate;
 
-    @Column(name = "quantity", precision = 15, scale = 3, nullable = false)
+    @Column(name = "qty_on_hand", precision = 15, scale = 4, nullable = false)
     private BigDecimal quantity;
 
-    @Column(name = "reserved_quantity", precision = 15, scale = 3, nullable = false)
+    @Column(name = "qty_reserved", precision = 15, scale = 4, nullable = false)
     private BigDecimal reservedQuantity;
 
-    @Column(name = "available_quantity", precision = 15, scale = 3, nullable = false)
+    // Generated column in DB; keep read-only mapping
+    @Column(name = "qty_available", precision = 15, scale = 4, insertable = false, updatable = false)
     private BigDecimal availableQuantity;
 
-    @Column(name = "unit_cost", precision = 15, scale = 2)
+    @Column(name = "unit_cost", precision = 19, scale = 4)
     private BigDecimal unitCost;
 
-    @Column(name = "total_value", precision = 15, scale = 2)
+    // Generated column in DB; keep read-only mapping
+    @Column(name = "total_cost", precision = 19, scale = 4, insertable = false, updatable = false)
     private BigDecimal totalValue;
 
-    @Column(name = "last_movement_date")
-    private LocalDate lastMovementDate;
+    @Column(name = "last_movement_at")
+    private LocalDateTime lastMovementDate;
 
-    @Column(name = "is_active", nullable = false)
-    private Boolean isActive;
+    @Column(name = "status", nullable = false)
+    private String status;
 
     @Version
     private Long version;
 
     // Business methods
-    public boolean isActive() {
-        return Boolean.TRUE.equals(isActive);
-    }
+    public boolean isActive() { return "ACTIVE".equalsIgnoreCase(status); }
 
     public boolean hasLot() {
         return lotNumber != null && !lotNumber.trim().isEmpty();
@@ -149,9 +150,7 @@ public class StockItem extends BaseEntity implements TenantAware {
     @PreUpdate
     protected void onUpdate() {
         super.onUpdate();
-        if (isActive == null) {
-            isActive = true;
-        }
+        if (status == null) { status = "ACTIVE"; }
         if (reservedQuantity == null) {
             reservedQuantity = BigDecimal.ZERO;
         }

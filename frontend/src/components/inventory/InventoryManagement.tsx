@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Progress } from '@/components/ui/progress'
 import StockLevelDisplay from './StockLevelDisplay'
 import StockMovementForm from './StockMovementForm'
+import { useInventory } from '@/hooks/useInventory'
 
 interface StockItem {
   id: string
@@ -44,6 +45,13 @@ interface StockMovement {
 }
 
 const InventoryManagement: React.FC = () => {
+  const {
+    stockItems: stockItemsFromApi,
+    stockMovements: stockMovementsFromApi,
+    inventorySummary,
+    isLoading,
+  } = useInventory()
+
   const [stockItems, setStockItems] = useState<StockItem[]>([])
   const [filteredStockItems, setFilteredStockItems] = useState<StockItem[]>([])
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
@@ -52,96 +60,32 @@ const InventoryManagement: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all')
   const [isMovementFormOpen, setIsMovementFormOpen] = useState(false)
   const [selectedStockItem, setSelectedStockItem] = useState<StockItem | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
 
-  // Mock data - replace with actual API calls
+  // Bind data from API hook
   useEffect(() => {
-    const mockStockItems: StockItem[] = [
-      {
-        id: '1',
-        productId: '1',
-        productName: 'Laptop Dell XPS 13',
-        productCode: 'LAP-DELL-XPS13-001',
-        warehouseId: '1',
-        warehouseName: 'Main Distribution Center',
-        locationId: '1',
-        locationName: 'Storage Area A-01',
-        quantity: 25,
-        availableQuantity: 20,
-        reservedQuantity: 5,
-        unitCost: 899.99,
-        lastMovementDate: '2024-01-15',
-        status: 'IN_STOCK',
-        reorderPoint: 10,
-        maxStock: 50
-      },
-      {
-        id: '2',
-        productId: '2',
-        productName: 'Wireless Mouse Logitech MX Master',
-        productCode: 'ACC-LOG-MXMASTER-001',
-        warehouseId: '1',
-        warehouseName: 'Main Distribution Center',
-        locationId: '2',
-        locationName: 'Picking Zone P-01',
-        quantity: 8,
-        availableQuantity: 8,
-        reservedQuantity: 0,
-        unitCost: 45.99,
-        lastMovementDate: '2024-01-14',
-        status: 'LOW_STOCK',
-        reorderPoint: 20,
-        maxStock: 150
-      },
-      {
-        id: '3',
-        productId: '3',
-        productName: 'USB-C Cable 3.1',
-        productCode: 'CAB-USB-C-31-001',
-        warehouseId: '1',
-        warehouseName: 'Main Distribution Center',
-        locationId: '1',
-        locationName: 'Storage Area A-01',
-        quantity: 0,
-        availableQuantity: 0,
-        reservedQuantity: 0,
-        unitCost: 8.99,
-        lastMovementDate: '2024-01-13',
-        status: 'OUT_OF_STOCK',
-        reorderPoint: 20,
-        maxStock: 200
-      }
-    ]
+    if (Array.isArray(stockItemsFromApi)) {
+      setStockItems(stockItemsFromApi as any)
+      setFilteredStockItems(stockItemsFromApi as any)
+    }
+  }, [stockItemsFromApi])
 
-    const mockMovements: StockMovement[] = [
-      {
-        id: '1',
-        productName: 'Laptop Dell XPS 13',
-        movementType: 'RECEIPT',
-        quantity: 10,
-        fromLocation: 'Supplier',
-        toLocation: 'Storage Area A-01',
-        reference: 'PO-2024-001',
-        date: '2024-01-15',
-        user: 'John Smith'
-      },
-      {
-        id: '2',
-        productName: 'Wireless Mouse Logitech MX Master',
-        movementType: 'ISSUE',
-        quantity: -5,
-        fromLocation: 'Picking Zone P-01',
-        toLocation: 'Customer',
-        reference: 'SO-2024-001',
-        date: '2024-01-14',
-        user: 'Sarah Johnson'
-      }
-    ]
-
-    setStockItems(mockStockItems)
-    setFilteredStockItems(mockStockItems)
-    setStockMovements(mockMovements)
-  }, [])
+  useEffect(() => {
+    if (Array.isArray(stockMovementsFromApi)) {
+      setStockMovements(
+        (stockMovementsFromApi as any).map((m: any) => ({
+          id: m.id,
+          productName: m.productName,
+          movementType: m.type,
+          quantity: m.quantity,
+          fromLocation: m.fromLocationName || '',
+          toLocation: m.toLocationName || '',
+          reference: m.referenceNumber || '',
+          date: (m.movementDate || '').split('T')[0],
+          user: m.userName || ''
+        }))
+      )
+    }
+  }, [stockMovementsFromApi])
 
   // Filter stock items based on search and filters
   useEffect(() => {
@@ -253,10 +197,10 @@ const InventoryManagement: React.FC = () => {
   const warehouses = [...new Set(stockItems.map(item => item.warehouseName))]
   const statuses = ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'OVERSTOCK']
 
-  const totalValue = stockItems.reduce((sum, item) => sum + (item.quantity * item.unitCost), 0)
-  const lowStockCount = stockItems.filter(item => item.status === 'LOW_STOCK').length
-  const outOfStockCount = stockItems.filter(item => item.status === 'OUT_OF_STOCK').length
-  const totalItems = stockItems.reduce((sum, item) => sum + item.quantity, 0)
+  const totalValue = (inventorySummary?.totalValue ?? stockItems.reduce((sum, item) => sum + (item.quantity * item.unitCost), 0))
+  const lowStockCount = (inventorySummary?.lowStockItems ?? stockItems.filter(item => item.status === 'LOW_STOCK').length)
+  const outOfStockCount = (inventorySummary?.outOfStockItems ?? stockItems.filter(item => item.status === 'OUT_OF_STOCK').length)
+  const totalItems = (inventorySummary?.totalItems ?? stockItems.reduce((sum, item) => sum + item.quantity, 0))
 
   return (
     <div className="space-y-6">

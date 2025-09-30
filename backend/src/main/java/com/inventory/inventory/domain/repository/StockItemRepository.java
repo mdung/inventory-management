@@ -79,7 +79,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
            "JOIN Product p ON si.product.id = p.id " +
            "WHERE si.quantity <= p.reorderPoint " +
            "AND si.tenantId = :tenantId " +
-           "AND si.isActive = true")
+           "AND si.status = 'ACTIVE'")
     List<StockItem> findLowStockItems(@Param("tenantId") String tenantId);
 
     /**
@@ -88,7 +88,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     @Query("SELECT si FROM StockItem si " +
            "WHERE si.quantity = 0 " +
            "AND si.tenantId = :tenantId " +
-           "AND si.isActive = true")
+           "AND si.status = 'ACTIVE'")
     List<StockItem> findOutOfStockItems(@Param("tenantId") String tenantId);
 
     /**
@@ -100,9 +100,10 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     List<StockItem> findNegativeStockItems(@Param("tenantId") String tenantId);
 
     /**
-     * Find stock items by active status.
+     * Count/Find stock items by status.
      */
-    List<StockItem> findByIsActiveAndTenantId(Boolean isActive, String tenantId);
+    long countByStatusAndTenantId(String status, String tenantId);
+    List<StockItem> findByStatusAndTenantId(String status, String tenantId);
 
     /**
      * Find stock items with quantity above a threshold.
@@ -121,9 +122,9 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     long countByTenantId(String tenantId);
 
     /**
-     * Count active stock items for a tenant.
+     * Backward-compat: removed; use countByStatusAndTenantId("ACTIVE", tenantId)
      */
-    long countByIsActiveAndTenantId(Boolean isActive, String tenantId);
+    
 
     /**
      * Find stock items that haven't had movements in a specified period.
@@ -131,9 +132,9 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
     @Query("SELECT si FROM StockItem si " +
            "WHERE si.lastMovementDate < :cutoffDate " +
            "AND si.tenantId = :tenantId " +
-           "AND si.isActive = true")
+           "AND si.status = 'ACTIVE'")
     List<StockItem> findInactiveStockItems(
-            @Param("cutoffDate") java.time.LocalDate cutoffDate,
+            @Param("cutoffDate") java.time.LocalDateTime cutoffDate,
             @Param("tenantId") String tenantId
     );
 
@@ -149,7 +150,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
            "JOIN Product p ON si.product.id = p.id " +
            "WHERE si.quantity <= p.reorderPoint " +
            "AND si.tenantId = :tenantId " +
-           "AND si.isActive = true")
+           "AND si.status = 'ACTIVE'")
     long countLowStockProducts(@Param("tenantId") String tenantId);
 
     /**
@@ -165,7 +166,7 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
            "(:productId IS NULL OR si.product.id = :productId) AND " +
            "(:warehouseId IS NULL OR si.warehouse.id = :warehouseId) AND " +
            "(:locationId IS NULL OR si.location.id = :locationId) AND " +
-           "(:status IS NULL OR (:status = 'ACTIVE' AND si.isActive = true) OR (:status = 'INACTIVE' AND si.isActive = false)) AND " +
+           "(:status IS NULL OR si.status = :status) AND " +
            "(:lowStock IS NULL OR (:lowStock = true AND si.quantity <= si.product.reorderPoint)) AND " +
            "si.tenantId = :tenantId")
     Page<StockItem> findBySearchCriteria(

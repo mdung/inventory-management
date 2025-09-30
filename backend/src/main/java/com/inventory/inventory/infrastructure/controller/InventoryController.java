@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/inventory")
+@RequestMapping("/v1/inventory")
 @RequiredArgsConstructor
 @Slf4j
 public class InventoryController {
