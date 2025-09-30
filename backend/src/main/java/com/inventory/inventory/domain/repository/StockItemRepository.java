@@ -15,23 +15,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Repository interface for StockItem entity.
- * Provides data access methods for stock items with support for row-level locking.
- */
 @Repository
 public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
 
-    /**
-     * Find stock item by product, warehouse, location and tenant with row-level locking.
-     * This method is used for atomic inventory operations.
-     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.product.id = :productId " +
-           "AND si.warehouse.id = :warehouseId " +
-           "AND si.location.id = :locationId " +
-           "AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.product.id  = :productId
+             AND si.warehouse.id = :warehouseId
+             AND si.location.id  = :locationId
+             AND si.tenantId     = :tenantId
+           """)
     Optional<StockItem> findByProductIdAndWarehouseIdAndLocationIdAndTenantIdWithLock(
             @Param("productId") UUID productId,
             @Param("warehouseId") UUID warehouseId,
@@ -39,14 +34,14 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
             @Param("tenantId") String tenantId
     );
 
-    /**
-     * Find stock item by product, warehouse, location and tenant.
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.product.id = :productId " +
-           "AND si.warehouse.id = :warehouseId " +
-           "AND si.location.id = :locationId " +
-           "AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.product.id  = :productId
+             AND si.warehouse.id = :warehouseId
+             AND si.location.id  = :locationId
+             AND si.tenantId     = :tenantId
+           """)
     Optional<StockItem> findByProductIdAndWarehouseIdAndLocationIdAndTenantId(
             @Param("productId") UUID productId,
             @Param("warehouseId") UUID warehouseId,
@@ -54,121 +49,123 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
             @Param("tenantId") String tenantId
     );
 
-    /**
-     * Find all stock items for a specific product across all warehouses.
-     */
-    @Query("SELECT si FROM StockItem si WHERE si.product.id = :productId AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.product.id = :productId
+             AND si.tenantId   = :tenantId
+           """)
     List<StockItem> findByProductIdAndTenantId(@Param("productId") UUID productId, @Param("tenantId") String tenantId);
 
-    /**
-     * Find all stock items for a specific warehouse.
-     */
-    @Query("SELECT si FROM StockItem si WHERE si.warehouse.id = :warehouseId AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.warehouse.id = :warehouseId
+             AND si.tenantId     = :tenantId
+           """)
     List<StockItem> findByWarehouseIdAndTenantId(@Param("warehouseId") UUID warehouseId, @Param("tenantId") String tenantId);
 
-    /**
-     * Find all stock items for a specific location.
-     */
-    @Query("SELECT si FROM StockItem si WHERE si.location.id = :locationId AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.location.id = :locationId
+             AND si.tenantId    = :tenantId
+           """)
     List<StockItem> findByLocationIdAndTenantId(@Param("locationId") UUID locationId, @Param("tenantId") String tenantId);
 
-    /**
-     * Find stock items with low stock (below reorder point).
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "JOIN Product p ON si.product.id = p.id " +
-           "WHERE si.quantity <= p.reorderPoint " +
-           "AND si.tenantId = :tenantId " +
-           "AND si.status = 'ACTIVE'")
+    /** Low stock items (quantity <= product.reorderPoint) */
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           JOIN si.product p
+           WHERE p.reorderPoint IS NOT NULL
+             AND si.quantity     <= p.reorderPoint
+             AND si.tenantId     = :tenantId
+             AND UPPER(si.status) = 'ACTIVE'
+           """)
     List<StockItem> findLowStockItems(@Param("tenantId") String tenantId);
 
-    /**
-     * Find stock items with zero stock.
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.quantity = 0 " +
-           "AND si.tenantId = :tenantId " +
-           "AND si.status = 'ACTIVE'")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.quantity = 0
+             AND si.tenantId = :tenantId
+             AND UPPER(si.status) = 'ACTIVE'
+           """)
     List<StockItem> findOutOfStockItems(@Param("tenantId") String tenantId);
 
-    /**
-     * Find stock items with negative stock (if allowed).
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.quantity < 0 " +
-           "AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.quantity < 0
+             AND si.tenantId = :tenantId
+           """)
     List<StockItem> findNegativeStockItems(@Param("tenantId") String tenantId);
 
-    /**
-     * Count/Find stock items by status.
-     */
     long countByStatusAndTenantId(String status, String tenantId);
     List<StockItem> findByStatusAndTenantId(String status, String tenantId);
 
-    /**
-     * Find stock items with quantity above a threshold.
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.quantity > :threshold " +
-           "AND si.tenantId = :tenantId")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.quantity > :threshold
+             AND si.tenantId = :tenantId
+           """)
     List<StockItem> findByQuantityAboveThreshold(
             @Param("threshold") BigDecimal threshold,
             @Param("tenantId") String tenantId
     );
 
-    /**
-     * Count total stock items for a tenant.
-     */
     long countByTenantId(String tenantId);
 
-    /**
-     * Backward-compat: removed; use countByStatusAndTenantId("ACTIVE", tenantId)
-     */
-    
-
-    /**
-     * Find stock items that haven't had movements in a specified period.
-     */
-    @Query("SELECT si FROM StockItem si " +
-           "WHERE si.lastMovementDate < :cutoffDate " +
-           "AND si.tenantId = :tenantId " +
-           "AND si.status = 'ACTIVE'")
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE si.lastMovementDate < :cutoffDate
+             AND si.tenantId = :tenantId
+             AND UPPER(si.status) = 'ACTIVE'
+           """)
     List<StockItem> findInactiveStockItems(
             @Param("cutoffDate") java.time.LocalDateTime cutoffDate,
             @Param("tenantId") String tenantId
     );
 
-    /**
-     * Find stock item by ID and tenant.
-     */
     Optional<StockItem> findByIdAndTenantId(UUID id, String tenantId);
 
-    /**
-     * Count low stock products for a tenant.
-     */
-    @Query("SELECT COUNT(DISTINCT si.product.id) FROM StockItem si " +
-           "JOIN Product p ON si.product.id = p.id " +
-           "WHERE si.quantity <= p.reorderPoint " +
-           "AND si.tenantId = :tenantId " +
-           "AND si.status = 'ACTIVE'")
+    @Query("""
+           SELECT COUNT(DISTINCT si.product.id)
+           FROM StockItem si
+           JOIN si.product p
+           WHERE p.reorderPoint IS NOT NULL
+             AND si.quantity     <= p.reorderPoint
+             AND si.tenantId     = :tenantId
+             AND UPPER(si.status) = 'ACTIVE'
+           """)
     long countLowStockProducts(@Param("tenantId") String tenantId);
 
-    /**
-     * Calculate total inventory value for a tenant.
-     */
-    @Query("SELECT COALESCE(SUM(si.quantity * p.standardCost), 0) FROM StockItem si JOIN Product p ON si.product.id = p.id WHERE si.tenantId = :tenantId")
+    @Query("""
+           SELECT COALESCE(SUM(si.quantity * p.standardCost), 0)
+           FROM StockItem si
+           JOIN si.product p
+           WHERE si.tenantId = :tenantId
+           """)
     BigDecimal calculateTotalInventoryValue(@Param("tenantId") String tenantId);
 
-    /**
-     * Find stock items by search criteria.
-     */
-    @Query("SELECT si FROM StockItem si WHERE " +
-           "(:productId IS NULL OR si.product.id = :productId) AND " +
-           "(:warehouseId IS NULL OR si.warehouse.id = :warehouseId) AND " +
-           "(:locationId IS NULL OR si.location.id = :locationId) AND " +
-           "(:status IS NULL OR si.status = :status) AND " +
-           "(:lowStock IS NULL OR (:lowStock = true AND si.quantity <= si.product.reorderPoint)) AND " +
-           "si.tenantId = :tenantId")
+    /** 🔧 FIXED: use COALESCE to give Postgres typed expressions for nullable params */
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           JOIN si.product p
+           WHERE si.product.id   = COALESCE(:productId,  si.product.id)
+             AND si.warehouse.id = COALESCE(:warehouseId, si.warehouse.id)
+             AND si.location.id  = COALESCE(:locationId, si.location.id)
+             AND si.status       = COALESCE(:status,     si.status)
+             AND (
+                   COALESCE(:lowStock, false) = false
+                   OR (p.reorderPoint IS NOT NULL AND si.quantity <= p.reorderPoint)
+                 )
+             AND si.tenantId = :tenantId
+           """)
     Page<StockItem> findBySearchCriteria(
             @Param("productId") UUID productId,
             @Param("warehouseId") UUID warehouseId,
@@ -179,8 +176,8 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
             Pageable pageable
     );
 
-    /**
-     * Find all stock items for a tenant.
-     */
     List<StockItem> findByTenantId(String tenantId);
+
+    @Query("select si from StockItem si where upper(si.status) = 'ACTIVE' and si.tenantId = :tenantId")
+    List<StockItem> findActiveByTenantId(@Param("tenantId") String tenantId);
 }

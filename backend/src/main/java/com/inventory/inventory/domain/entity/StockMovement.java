@@ -10,7 +10,10 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
-
+import com.vladmihalcea.hibernate.type.basic.PostgreSQLEnumType;
+import org.hibernate.annotations.Type;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -18,7 +21,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "stock_movements", indexes = {
     @Index(name = "idx_stock_movements_tenant_product", columnList = "tenant_id, product_id"),
-    @Index(name = "idx_stock_movements_warehouse", columnList = "warehouse_id"),
+    @Index(name = "idx_stock_movements_to_warehouse", columnList = "to_warehouse_id"),
     @Index(name = "idx_stock_movements_movement_date", columnList = "movement_date"),
     @Index(name = "idx_stock_movements_reference", columnList = "reference_type, reference_id"),
     @Index(name = "idx_stock_movements_lot", columnList = "lot_number"),
@@ -42,7 +45,7 @@ public class StockMovement extends BaseEntity implements TenantAware {
     private Product product;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "warehouse_id", nullable = false)
+    @JoinColumn(name = "to_warehouse_id", nullable = false)
     private Warehouse warehouse;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -54,7 +57,9 @@ public class StockMovement extends BaseEntity implements TenantAware {
     private Location toLocation;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "movement_type", nullable = false)
+// Map to Postgres enum without Vlad's library:
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)            // Hibernate 6 native
+    @Column(name = "movement_type", columnDefinition = "movement_type")
     private MovementType movementType;
 
     @Column(name = "quantity", precision = 15, scale = 3, nullable = false)

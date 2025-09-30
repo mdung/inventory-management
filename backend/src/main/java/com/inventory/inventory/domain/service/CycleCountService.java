@@ -223,8 +223,8 @@ public class CycleCountService {
         log.info("Generating cycle count schedule for tenant: {}", tenantId);
 
         // Get all active stock items
-        List<StockItem> stockItems = stockItemRepository
-                .findByIsActiveAndTenantId(true, tenantId);
+        List<StockItem> stockItems = stockItemRepository.findActiveByTenantId(tenantId);
+
 
         // Perform ABC analysis
         List<CycleCountSchedule> schedule = stockItems.stream()

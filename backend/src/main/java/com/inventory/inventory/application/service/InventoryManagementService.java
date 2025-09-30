@@ -49,7 +49,7 @@ public class InventoryManagementService {
     @Transactional(readOnly = true)
     public Page<StockItemResponse> searchStockItems(StockItemSearchRequest searchRequest, Pageable pageable, String tenantId) {
         log.debug("Searching stock items with criteria: {} for tenant: {}", searchRequest, tenantId);
-        
+
         Page<StockItem> stockItems = stockItemRepository.findBySearchCriteria(
                 searchRequest.getProductId(),
                 searchRequest.getWarehouseId(),
@@ -59,48 +59,48 @@ public class InventoryManagementService {
                 tenantId,
                 pageable
         );
-        
+
         return stockItems.map(this::mapToStockItemResponse);
     }
 
     @Transactional(readOnly = true)
     public StockItemResponse getStockItemById(UUID stockItemId, String tenantId) {
         log.debug("Getting stock item by ID: {} for tenant: {}", stockItemId, tenantId);
-        
+
         StockItem stockItem = stockItemRepository.findByIdAndTenantId(stockItemId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock item not found with ID: " + stockItemId));
-        
+
         return mapToStockItemResponse(stockItem);
     }
 
     @Transactional(readOnly = true)
     public StockItemResponse getStockItemByProductAndLocation(UUID productId, UUID warehouseId, UUID locationId, String tenantId) {
-        log.debug("Getting stock item for product: {}, warehouse: {}, location: {} for tenant: {}", 
+        log.debug("Getting stock item for product: {}, warehouse: {}, location: {} for tenant: {}",
                 productId, warehouseId, locationId, tenantId);
-        
+
         StockItem stockItem = stockItemRepository.findByProductIdAndWarehouseIdAndLocationIdAndTenantId(
                 productId, warehouseId, locationId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock item not found"));
-        
+
         return mapToStockItemResponse(stockItem);
     }
 
     @Transactional
     public StockMovementResponse postStockMovement(CreateStockMovementRequest request, String tenantId) {
         log.info("Posting stock movement: {} {} for product {} at warehouse {} location {}",
-                request.getMovementType(), request.getQuantity(), request.getProductId(), 
+                request.getMovementType(), request.getQuantity(), request.getProductId(),
                 request.getWarehouseId(), request.getLocationId());
-        
+
         // Validate entities exist
         Product product = productRepository.findByIdAndTenantId(request.getProductId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + request.getProductId()));
-        
+
         Warehouse warehouse = warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
-        
+
         Location location = locationRepository.findByIdAndTenantId(request.getLocationId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found with ID: " + request.getLocationId()));
-        
+
         // Post the movement
         StockMovement movement = inventoryPostingService.postMovement(
                 request.getProductId(),
@@ -114,7 +114,7 @@ public class InventoryManagementService {
                 request.getNotes(),
                 tenantId
         );
-        
+
         return mapToStockMovementResponse(movement);
     }
 
@@ -122,21 +122,21 @@ public class InventoryManagementService {
     public StockMovementResponse adjustStock(AdjustStockRequest request, String tenantId) {
         log.info("Adjusting stock: {} for product {} at warehouse {} location {}",
                 request.getQuantity(), request.getProductId(), request.getWarehouseId(), request.getLocationId());
-        
+
         // Validate entities exist
         productRepository.findByIdAndTenantId(request.getProductId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + request.getProductId()));
-        
+
         warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
-        
+
         locationRepository.findByIdAndTenantId(request.getLocationId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found with ID: " + request.getLocationId()));
-        
+
         // Determine movement type based on quantity
-        MovementType movementType = request.getQuantity().compareTo(BigDecimal.ZERO) > 0 ? 
+        MovementType movementType = request.getQuantity().compareTo(BigDecimal.ZERO) > 0 ?
                 MovementType.STOCK_ADJUSTMENT_IN : MovementType.STOCK_ADJUSTMENT_OUT;
-        
+
         // Post the adjustment
         StockMovement movement = inventoryPostingService.postMovement(
                 request.getProductId(),
@@ -150,7 +150,7 @@ public class InventoryManagementService {
                 request.getReason(),
                 tenantId
         );
-        
+
         return mapToStockMovementResponse(movement);
     }
 
@@ -158,17 +158,17 @@ public class InventoryManagementService {
     public StockReservationResponse reserveStock(CreateStockReservationRequest request, String tenantId) {
         log.info("Creating stock reservation: {} for product {} at warehouse {} location {}",
                 request.getQuantity(), request.getProductId(), request.getWarehouseId(), request.getLocationId());
-        
+
         // Validate entities exist
         productRepository.findByIdAndTenantId(request.getProductId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + request.getProductId()));
-        
+
         warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
-        
+
         locationRepository.findByIdAndTenantId(request.getLocationId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found with ID: " + request.getLocationId()));
-        
+
         // Create the reservation
         StockReservation reservation = stockReservationService.createReservation(
                 request.getProductId(),
@@ -182,47 +182,56 @@ public class InventoryManagementService {
                 request.getNotes(),
                 tenantId
         );
-        
+
         return mapToStockReservationResponse(reservation);
     }
 
     @Transactional
     public void releaseStockReservation(UUID reservationId, String tenantId) {
         log.info("Releasing stock reservation: {} for tenant: {}", reservationId, tenantId);
-        
+
         stockReservationService.releaseReservation(reservationId, tenantId);
     }
 
     @Transactional(readOnly = true)
     public Page<StockMovementResponse> getStockMovements(StockMovementSearchRequest searchRequest, Pageable pageable, String tenantId) {
         log.debug("Searching stock movements with criteria: {} for tenant: {}", searchRequest, tenantId);
-        
+
+        // Convert incoming movementType (String) to the entity enum
+        MovementType mt = null;
+        if (searchRequest.getMovementType() != null && !searchRequest.getMovementType().isBlank()) {
+            try {
+                mt = MovementType.valueOf(searchRequest.getMovementType().trim().toUpperCase());
+            } catch (IllegalArgumentException ignored) {
+                // invalid value -> ignore filter
+                mt = null;
+            }
+        }
+
         Page<StockMovement> movements = stockMovementRepository.findBySearchCriteria(
                 searchRequest.getProductId(),
                 searchRequest.getWarehouseId(),
                 searchRequest.getLocationId(),
-                searchRequest.getMovementType() != null ? com.inventory.inventory.domain.enums.MovementType.valueOf(searchRequest.getMovementType()) : null,
+                mt,
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
-                searchRequest.getReferenceType(),
-                searchRequest.getReferenceId(),
                 tenantId,
                 pageable
         );
-        
+
         return movements.map(this::mapToStockMovementResponse);
     }
 
     @Transactional(readOnly = true)
     public InventorySummaryResponse getInventorySummary(String tenantId) {
         log.debug("Getting inventory summary for tenant: {}", tenantId);
-        
+
         long totalProducts = stockItemRepository.countByTenantId(tenantId);
         long activeProducts = stockItemRepository.countByStatusAndTenantId("ACTIVE", tenantId);
         long lowStockProducts = stockItemRepository.countLowStockProducts(tenantId);
-        
+
         BigDecimal totalValue = stockItemRepository.calculateTotalInventoryValue(tenantId);
-        
+
         return InventorySummaryResponse.builder()
                 .totalProducts(totalProducts)
                 .activeProducts(activeProducts)
@@ -234,7 +243,7 @@ public class InventoryManagementService {
     @Transactional(readOnly = true)
     public List<StockItemResponse> getLowStockItems(String tenantId) {
         log.debug("Getting low stock items for tenant: {}", tenantId);
-        
+
         List<StockItem> stockItems = stockItemRepository.findLowStockItems(tenantId);
         return stockItems.stream()
                 .map(this::mapToStockItemResponse)
@@ -244,7 +253,7 @@ public class InventoryManagementService {
     @Transactional(readOnly = true)
     public List<StockItemResponse> getStockItemsByProduct(UUID productId, String tenantId) {
         log.debug("Getting stock items for product: {} and tenant: {}", productId, tenantId);
-        
+
         List<StockItem> stockItems = stockItemRepository.findByProductIdAndTenantId(productId, tenantId);
         return stockItems.stream()
                 .map(this::mapToStockItemResponse)
@@ -254,7 +263,7 @@ public class InventoryManagementService {
     @Transactional(readOnly = true)
     public List<StockItemResponse> getStockItemsByWarehouse(UUID warehouseId, String tenantId) {
         log.debug("Getting stock items for warehouse: {} and tenant: {}", warehouseId, tenantId);
-        
+
         List<StockItem> stockItems = stockItemRepository.findByWarehouseIdAndTenantId(warehouseId, tenantId);
         return stockItems.stream()
                 .map(this::mapToStockItemResponse)

@@ -270,7 +270,7 @@ public class InventoryPostingService {
                 .reservedQuantity(BigDecimal.ZERO)
                 .availableQuantity(BigDecimal.ZERO)
                 .unitCost(BigDecimal.ZERO)
-                .lastMovementDate(LocalDateTime.now().toLocalDate())
+                .lastMovementDate(LocalDateTime.now())
                 .isActive(true)
                 .build();
 
@@ -303,7 +303,7 @@ public class InventoryPostingService {
     private void updateStockItem(StockItem stockItem, BigDecimal newQuantity, StockMovement.MovementType movementType) {
         stockItem.setQuantity(newQuantity);
         stockItem.setAvailableQuantity(newQuantity.subtract(stockItem.getReservedQuantity()));
-        stockItem.setLastMovementDate(LocalDateTime.now().toLocalDate());
+        stockItem.setLastMovementDate(LocalDateTime.now());
 
         // Update average cost for receipt movements
         if (movementType.isInbound()) {
