@@ -43,4 +43,18 @@ public class UpdateWarehouseRequest {
     private String contactPerson;
 
     private Boolean isActive;
+
+    // Explicit getters to satisfy compilation even if Lombok processing is unavailable
+    public String getCode() { return code; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public String getAddress() { return address; }
+    public String getCity() { return city; }
+    public String getState() { return state; }
+    public String getCountry() { return country; }
+    public String getPostalCode() { return postalCode; }
+    public String getPhone() { return phone; }
+    public String getEmail() { return email; }
+    public String getContactPerson() { return contactPerson; }
+    public Boolean getIsActive() { return isActive; }
 }

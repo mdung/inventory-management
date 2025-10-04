@@ -359,6 +359,23 @@ const DataExportManager: React.FC<DataExportManagerProps> = ({
                     Clear Filters
                   </Button>
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Status</Label>
+                    <Select
+                      value={(exportConfig.filters.status ?? 'all') as string}
+                      onValueChange={(value) => handleConfigChange('filters', {
+                        ...exportConfig.filters,
+                        status: value === 'all' ? undefined : value
+                      })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Statuses" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
                         <SelectItem value="inactive">Inactive</SelectItem>
                         <SelectItem value="pending">Pending</SelectItem>
                       </SelectContent>

@@ -5,7 +5,7 @@ import { message } from 'antd';
  * @returns Headers object with Authorization and other required headers
  */
 export const getAuthHeader = (): Record<string, string> => {
-  const token = localStorage.getItem('authToken');
+  const token = localStorage.getItem('accessToken');
   const tenantId = localStorage.getItem('tenantId');
   
   const headers: Record<string, string> = {

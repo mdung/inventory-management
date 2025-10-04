@@ -111,6 +111,11 @@ public class User extends BaseEntity implements UserDetails, TenantAware {
     }
 
     @Override
+    public String getUsername() {
+        return username;
+    }
+
+    @Override
     public String getPassword() {
         return passwordHash;
     }

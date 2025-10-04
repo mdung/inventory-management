@@ -9,6 +9,7 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
+import com.inventory.sales.domain.converter.SalesOrderStatusConverter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -122,7 +123,7 @@ public class SalesOrder extends BaseEntity implements TenantAware {
     }
 
     public boolean isApproved() {
-        return status == SalesOrderStatus.APPROVED;
+        return status == SalesOrderStatus.CONFIRMED;
     }
 
     public boolean isConfirmed() {
@@ -130,11 +131,11 @@ public class SalesOrder extends BaseEntity implements TenantAware {
     }
 
     public boolean isPartiallyShipped() {
-        return status == SalesOrderStatus.PARTIALLY_SHIPPED;
+        return status == SalesOrderStatus.PACKED || status == SalesOrderStatus.SHIPPED;
     }
 
     public boolean isFullyShipped() {
-        return status == SalesOrderStatus.FULLY_SHIPPED;
+        return status == SalesOrderStatus.SHIPPED || status == SalesOrderStatus.DELIVERED;
     }
 
     public boolean isDelivered() {
@@ -150,11 +151,11 @@ public class SalesOrder extends BaseEntity implements TenantAware {
     }
 
     public boolean canConfirm() {
-        return status == SalesOrderStatus.APPROVED;
+        return status == SalesOrderStatus.DRAFT;
     }
 
     public boolean canShip() {
-        return status == SalesOrderStatus.CONFIRMED || status == SalesOrderStatus.PARTIALLY_SHIPPED;
+        return status == SalesOrderStatus.CONFIRMED || status == SalesOrderStatus.PACKED;
     }
 
     public boolean canCancel() {
@@ -163,7 +164,7 @@ public class SalesOrder extends BaseEntity implements TenantAware {
 
     public void approve(String approvedBy) {
         if (canApprove()) {
-            this.status = SalesOrderStatus.APPROVED;
+            this.status = SalesOrderStatus.CONFIRMED;
             this.approvedBy = approvedBy;
             this.approvedAt = LocalDateTime.now();
         } else {
@@ -201,9 +202,9 @@ public class SalesOrder extends BaseEntity implements TenantAware {
         if (shippedLines == 0) {
             this.status = SalesOrderStatus.CONFIRMED;
         } else if (shippedLines == totalLines) {
-            this.status = SalesOrderStatus.FULLY_SHIPPED;
+            this.status = SalesOrderStatus.SHIPPED;
         } else {
-            this.status = SalesOrderStatus.PARTIALLY_SHIPPED;
+            this.status = SalesOrderStatus.PACKED;
         }
     }
 
@@ -253,11 +254,15 @@ public class SalesOrder extends BaseEntity implements TenantAware {
 
     public enum SalesOrderStatus {
         DRAFT,                  // Initial draft state
-        APPROVED,               // Approved by manager
         CONFIRMED,              // Confirmed with customer
-        PARTIALLY_SHIPPED,      // Some items shipped
-        FULLY_SHIPPED,          // All items shipped
+        ALLOCATED,              // Inventory allocated
+        PICKING,                // Items being picked
+        PICKED,                 // Items picked
+        PACKING,                // Items being packed
+        PACKED,                 // Items packed
+        SHIPPED,                // Items shipped
         DELIVERED,              // Delivered to customer
-        CANCELLED               // Cancelled
+        CANCELLED,              // Cancelled
+        RETURNED                // Returned
     }
 }

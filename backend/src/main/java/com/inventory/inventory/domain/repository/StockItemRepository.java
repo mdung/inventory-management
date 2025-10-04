@@ -116,6 +116,21 @@ public interface StockItemRepository extends JpaRepository<StockItem, UUID> {
             @Param("tenantId") String tenantId
     );
 
+    /**
+     * Some services expect a method named findByIsActiveAndTenantId, but the entity does not have a boolean field
+     * named isActive. We provide an explicit query mapping the boolean flag to the string status column instead.
+     */
+    @Query("""
+           SELECT si
+           FROM StockItem si
+           WHERE (
+                    (:isActive = true  AND UPPER(si.status) = 'ACTIVE')
+                 OR (:isActive = false AND UPPER(si.status) <> 'ACTIVE')
+                 )
+             AND si.tenantId = :tenantId
+           """)
+    List<StockItem> findByIsActiveAndTenantId(@Param("isActive") boolean isActive, @Param("tenantId") String tenantId);
+
     long countByTenantId(String tenantId);
 
     @Query("""

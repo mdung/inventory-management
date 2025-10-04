@@ -55,6 +55,11 @@ spring:
     clean-disabled: ${FLYWAY_CLEAN_DISABLED:true}  # Disable clean in production for safety
     encoding: UTF-8  # Encoding for SQL files
     out-of-order: false  # Be cautious with this in production
+    # Allow app to start if a previously applied migration was removed locally (e.g., V28 disabled)
+    ignore-migration-patterns: "*:missing"
+    clean-on-validation-error: false
+    # For wider compatibility with different Flyway versions
+    ignore-missing-migrations: true
   
   # Redis Configuration
   data:

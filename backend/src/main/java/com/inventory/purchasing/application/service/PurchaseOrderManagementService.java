@@ -281,6 +281,43 @@ public class PurchaseOrderManagementService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
+    public PurchaseOrderSummaryResponse getPurchaseOrderSummary(String tenantId) {
+        log.debug("Getting purchase order summary for tenant: {}", tenantId);
+        
+        List<PurchaseOrder> allOrders = purchaseOrderRepository.findBySearchCriteria(
+                null, null, null, null, null, tenantId, Pageable.unpaged()).getContent();
+        
+        long totalPurchaseOrders = allOrders.size();
+        long pendingApprovalCount = allOrders.stream()
+                .filter(po -> "PENDING_APPROVAL".equals(po.getStatus()))
+                .count();
+        long orderedCount = allOrders.stream()
+                .filter(po -> "ORDERED".equals(po.getStatus()))
+                .count();
+        long receivedCount = allOrders.stream()
+                .filter(po -> "FULLY_RECEIVED".equals(po.getStatus()))
+                .count();
+        
+        BigDecimal totalValue = allOrders.stream()
+                .map(PurchaseOrder::getTotalAmount)
+                .filter(amount -> amount != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal averageOrderValue = totalPurchaseOrders > 0 ? 
+                totalValue.divide(BigDecimal.valueOf(totalPurchaseOrders), 2, java.math.RoundingMode.HALF_UP) : 
+                BigDecimal.ZERO;
+        
+        return PurchaseOrderSummaryResponse.builder()
+                .totalPurchaseOrders(totalPurchaseOrders)
+                .pendingApprovalCount(pendingApprovalCount)
+                .orderedCount(orderedCount)
+                .receivedCount(receivedCount)
+                .totalValue(totalValue)
+                .averageOrderValue(averageOrderValue)
+                .build();
+    }
+
     private PurchaseOrderLine createPurchaseOrderLine(CreatePurchaseOrderLineRequest lineRequest, PurchaseOrder purchaseOrder, String tenantId) {
         // Validate product exists
         Product product = productRepository.findByIdAndTenantId(lineRequest.getProductId(), tenantId)

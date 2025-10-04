@@ -230,23 +230,23 @@ public class WarehouseManagementService {
     }
 
     private WarehouseResponse mapToWarehouseResponse(Warehouse warehouse) {
-        return WarehouseResponse.builder()
-                .id(warehouse.getId())
-                .code(warehouse.getCode())
-                .name(warehouse.getName())
-                .description(warehouse.getDescription())
-                .address(warehouse.getAddress())
-                .city(warehouse.getCity())
-                .state(warehouse.getState())
-                .country(warehouse.getCountry())
-                .postalCode(warehouse.getPostalCode())
-                .phone(warehouse.getContactPhone())
-                .email(warehouse.getContactEmail())
-                .contactPerson(warehouse.getContactPerson())
-                .isActive(warehouse.getIsActive())
-                .createdAt(warehouse.getCreatedAt())
-                .updatedAt(warehouse.getUpdatedAt())
-                .build();
+        return WarehouseResponse.of(
+                warehouse.getId(),
+                warehouse.getCode(),
+                warehouse.getName(),
+                warehouse.getDescription(),
+                warehouse.getAddress(),
+                warehouse.getCity(),
+                warehouse.getState(),
+                warehouse.getCountry(),
+                warehouse.getPostalCode(),
+                warehouse.getContactPhone(),
+                warehouse.getContactEmail(),
+                warehouse.getContactPerson(),
+                warehouse.getIsActive(),
+                warehouse.getCreatedAt(),
+                warehouse.getUpdatedAt()
+        );
     }
 
     /**

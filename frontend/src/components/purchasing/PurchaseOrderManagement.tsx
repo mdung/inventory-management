@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { Plus, Search, FileText, CheckCircle, Clock, AlertTriangle, Truck, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Progress } from '@/components/ui/progress'
 import PurchaseOrderForm from './PurchaseOrderForm'
+import { usePurchasing } from '@/hooks/usePurchasing'
 
 interface PurchaseOrder {
   id: string
@@ -49,16 +50,33 @@ interface PurchaseOrderManagementProps {
 }
 
 const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew = false }) => {
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
-  const [filteredPurchaseOrders, setFilteredPurchaseOrders] = useState<PurchaseOrder[]>([])
-  const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [supplierFilter, setSupplierFilter] = useState('all')
+  const {
+    purchaseOrders,
+    purchaseOrderSummary,
+    isLoading,
+    error,
+    searchTerm, setSearchTerm,
+    supplierFilter, setSupplierFilter,
+    statusFilter, setStatusFilter,
+    suppliers,
+    statuses,
+    createPurchaseOrder,
+    updatePurchaseOrder,
+    deletePurchaseOrder,
+    updatePurchaseOrderStatus,
+    receivePurchaseOrder,
+    isCreating,
+    isUpdating,
+    isDeleting,
+    isUpdatingStatus,
+    isReceiving,
+  } = usePurchasing()
+
   const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [editingPO, setEditingPO] = useState<PurchaseOrder | null>(null)
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
-  
-    // Mock data for form
+
+  // Mock data for form (will be replaced with real API calls later)
   const formProducts = [
     { 
       id: '1', 
@@ -140,99 +158,6 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
     },
   ]
 
-  // Mock data - replace with actual API calls
-  useEffect(() => {
-    const mockPurchaseOrders: PurchaseOrder[] = [
-      {
-        id: '1',
-        poNumber: 'PO-2024-001',
-        supplierName: 'Dell Inc.',
-        supplierId: 'SUP-001',
-        orderDate: '2024-01-10',
-        expectedDeliveryDate: '2024-01-25',
-        status: 'ORDERED',
-        priority: 'HIGH',
-        totalAmount: 12999.90,
-        currency: 'USD',
-        warehouseName: 'Main Distribution Center',
-        buyerName: 'John Smith',
-        approvalStatus: 'APPROVED',
-        approvedBy: 'Sarah Johnson',
-        approvedAt: '2024-01-11',
-        items: [
-          {
-            id: '1',
-            productName: 'Laptop Dell XPS 13',
-            productCode: 'LAP-DELL-XPS13-001',
-            quantity: 10,
-            receivedQuantity: 0,
-            unitPrice: 1299.99,
-            lineTotal: 12999.90,
-            expectedDeliveryDate: '2024-01-25',
-            status: 'PENDING'
-          }
-        ],
-        notes: 'High priority order for Q1 inventory',
-        lastUpdated: '2024-01-15'
-      },
-      {
-        id: '2',
-        poNumber: 'PO-2024-002',
-        supplierName: 'Logitech',
-        supplierId: 'SUP-002',
-        orderDate: '2024-01-12',
-        expectedDeliveryDate: '2024-01-30',
-        status: 'PENDING_APPROVAL',
-        priority: 'MEDIUM',
-        totalAmount: 3999.50,
-        currency: 'USD',
-        warehouseName: 'Main Distribution Center',
-        buyerName: 'John Smith',
-        approvalStatus: 'PENDING',
-        items: [
-          {
-            id: '2',
-            productName: 'Wireless Mouse Logitech MX Master',
-            productCode: 'ACC-LOG-MXMASTER-001',
-            quantity: 50,
-            receivedQuantity: 0,
-            unitPrice: 79.99,
-            lineTotal: 3999.50,
-            expectedDeliveryDate: '2024-01-30',
-            status: 'PENDING'
-          }
-        ],
-        notes: 'Standard reorder for accessories',
-        lastUpdated: '2024-01-12'
-      }
-    ]
-    setPurchaseOrders(mockPurchaseOrders)
-    setFilteredPurchaseOrders(mockPurchaseOrders)
-  }, [])
-
-  // Filter purchase orders based on search and filters
-  useEffect(() => {
-    let filtered = purchaseOrders
-
-    if (searchTerm) {
-      filtered = filtered.filter(po =>
-        po.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        po.supplierName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        po.buyerName.toLowerCase().includes(searchTerm.toLowerCase())
-      )
-    }
-
-    if (statusFilter && statusFilter !== 'all') {
-      filtered = filtered.filter(po => po.status === statusFilter)
-    }
-
-    if (supplierFilter && supplierFilter !== 'all') {
-      filtered = filtered.filter(po => po.supplierName === supplierFilter)
-    }
-
-    setFilteredPurchaseOrders(filtered)
-  }, [purchaseOrders, searchTerm, statusFilter, supplierFilter])
-
   const handleAddPO = () => {
     setEditingPO(null)
     setIsFormOpen(true)
@@ -243,97 +168,42 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
     setIsFormOpen(true)
   }
 
-  const handleDeletePO = (poId: string) => {
-    setPurchaseOrders(purchaseOrders.filter(po => po.id !== poId))
-    if (selectedPO?.id === poId) {
+  const handleDeletePO = async (poId: string) => {
+    const result = await deletePurchaseOrder(poId)
+    if (result.success && selectedPO?.id === poId) {
       setSelectedPO(null)
     }
   }
 
-  const handleFormSubmit = (poData: any) => {
+  const handleFormSubmit = async (poData: any) => {
     if (editingPO) {
       // Update existing PO
-      setPurchaseOrders(purchaseOrders.map(po => po.id === editingPO.id ? { ...po, ...poData } : po))
+      await updatePurchaseOrder(editingPO.id, poData)
     } else {
       // Add new PO
-      const newPO: PurchaseOrder = {
-        ...poData,
-        id: Date.now().toString(),
-        poNumber: `PO-${new Date().getFullYear()}-${String(purchaseOrders.length + 1).padStart(3, '0')}`,
-        status: 'DRAFT',
-        approvalStatus: 'PENDING',
-        lastUpdated: new Date().toISOString().split('T')[0]
-      }
-      setPurchaseOrders([...purchaseOrders, newPO])
+      await createPurchaseOrder(poData)
     }
     setIsFormOpen(false)
     setEditingPO(null)
   }
 
-  const handleApprovePO = (poId: string) => {
-    setPurchaseOrders(purchaseOrders.map(po => {
-      if (po.id === poId) {
-        return {
-          ...po,
-          approvalStatus: 'APPROVED',
-          approvedBy: 'Current User',
-          approvedAt: new Date().toISOString().split('T')[0],
-          status: 'APPROVED'
-        }
-      }
-      return po
-    }))
+  const handleApprovePO = async (poId: string) => {
+    await updatePurchaseOrderStatus(poId, 'APPROVED')
   }
 
-  const handleRejectPO = (poId: string) => {
-    setPurchaseOrders(purchaseOrders.map(po => {
-      if (po.id === poId) {
-        return {
-          ...po,
-          approvalStatus: 'REJECTED',
-          status: 'CANCELLED'
-        }
-      }
-      return po
-    }))
+  const handleRejectPO = async (poId: string) => {
+    await updatePurchaseOrderStatus(poId, 'CANCELLED')
   }
 
-  const handleReceiveItems = (poId: string, itemId: string, receivedQty: number) => {
-    setPurchaseOrders(purchaseOrders.map(po => {
-      if (po.id === poId) {
-        const updatedItems = po.items.map(item => {
-          if (item.id === itemId) {
-            const newReceivedQty = item.receivedQuantity + receivedQty
-            let newStatus: PurchaseOrderItem['status'] = 'PENDING'
-            if (newReceivedQty >= item.quantity) newStatus = 'FULLY_RECEIVED'
-            else if (newReceivedQty > 0) newStatus = 'PARTIALLY_RECEIVED'
-
-            return {
-              ...item,
-              receivedQuantity: newReceivedQty,
-              status: newStatus
-            }
-          }
-          return item
-        })
-
-        // Update PO status based on items
-        const allItemsReceived = updatedItems.every(item => item.status === 'FULLY_RECEIVED')
-        const someItemsReceived = updatedItems.some(item => item.status !== 'PENDING')
-        
-        let newPOStatus = po.status
-        if (allItemsReceived) newPOStatus = 'FULLY_RECEIVED'
-        else if (someItemsReceived) newPOStatus = 'PARTIALLY_RECEIVED'
-
-        return {
-          ...po,
-          items: updatedItems,
-          status: newPOStatus,
-          lastUpdated: new Date().toISOString().split('T')[0]
-        }
-      }
-      return po
-    }))
+  const handleReceiveItems = async (poId: string, itemId: string, receivedQty: number) => {
+    const receiveData = {
+      lines: [{
+        lineId: itemId,
+        quantityReceived: receivedQty,
+        notes: 'Received via UI'
+      }]
+    }
+    await receivePurchaseOrder(poId, receiveData)
   }
 
   const getStatusColor = (status: string) => {
@@ -392,12 +262,34 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
     return (receivedItems / totalItems) * 100
   }
 
-  const statuses = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ORDERED', 'PARTIALLY_RECEIVED', 'FULLY_RECEIVED', 'CANCELLED']
-  const suppliers = [...new Set(purchaseOrders.map(po => po.supplierName))]
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="animate-pulse">
+            <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
+            <div className="h-4 bg-gray-200 rounded w-1/2 mb-8"></div>
+            <div className="space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="h-16 bg-gray-200 rounded"></div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
-  const pendingApprovalCount = purchaseOrders.filter(po => po.approvalStatus === 'PENDING').length
-  const orderedCount = purchaseOrders.filter(po => po.status === 'ORDERED').length
-  const totalValue = purchaseOrders.reduce((sum, po) => sum + po.totalAmount, 0)
+  // Error state
+  if (error) {
+    return <div className="text-red-500">Error loading purchase orders: {error.message}</div>
+  }
+
+  const pendingApprovalCount = purchaseOrderSummary?.pendingApprovalCount || 0
+  const orderedCount = purchaseOrderSummary?.orderedCount || 0
+  const totalValue = purchaseOrderSummary?.totalValue || 0
+  const totalPOs = purchaseOrderSummary?.totalPurchaseOrders || 0
 
   return (
     <div className="space-y-6">
@@ -409,9 +301,9 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
             Create, approve, and track purchase orders and goods receipts
           </p>
         </div>
-        <Button onClick={handleAddPO}>
+        <Button onClick={handleAddPO} disabled={isCreating}>
           <Plus className="h-4 w-4 mr-2" />
-          Create PO
+          {isCreating ? 'Creating...' : 'Create PO'}
         </Button>
       </div>
 
@@ -423,7 +315,7 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{purchaseOrders.length}</div>
+            <div className="text-2xl font-bold">{totalPOs}</div>
             <p className="text-xs text-muted-foreground">
               All time
             </p>
@@ -487,8 +379,8 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {statuses.map(status => (
+                <SelectItem value="">All Statuses</SelectItem>
+                {statuses.map((status: string) => (
                   <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
                 ))}
               </SelectContent>
@@ -498,8 +390,8 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                 <SelectValue placeholder="All Suppliers" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Suppliers</SelectItem>
-                {suppliers.map(supplier => (
+                <SelectItem value="">All Suppliers</SelectItem>
+                {suppliers.map((supplier: string) => (
                   <SelectItem key={supplier} value={supplier}>{supplier}</SelectItem>
                 ))}
               </SelectContent>
@@ -537,7 +429,7 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredPurchaseOrders.map(po => (
+                  {purchaseOrders.map(po => (
                     <TableRow key={po.id} className="cursor-pointer hover:bg-muted/50"
                              onClick={() => setSelectedPO(po)}>
                       <TableCell className="font-medium">{po.poNumber}</TableCell>
@@ -572,8 +464,9 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                               e.stopPropagation()
                               handleEditPO(po)
                             }}
+                            disabled={isUpdating}
                           >
-                            Edit
+                            {isUpdating ? 'Updating...' : 'Edit'}
                           </Button>
                           <Button
                             variant="outline"
@@ -582,8 +475,9 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                               e.stopPropagation()
                               handleDeletePO(po.id)
                             }}
+                            disabled={isDeleting}
                           >
-                            Delete
+                            {isDeleting ? 'Deleting...' : 'Delete'}
                           </Button>
                         </div>
                       </TableCell>
@@ -635,15 +529,17 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                             <Button
                               size="sm"
                               onClick={() => handleApprovePO(po.id)}
+                              disabled={isUpdatingStatus}
                             >
-                              Approve
+                              {isUpdatingStatus ? 'Updating...' : 'Approve'}
                             </Button>
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => handleRejectPO(po.id)}
+                              disabled={isUpdatingStatus}
                             >
-                              Reject
+                              {isUpdatingStatus ? 'Updating...' : 'Reject'}
                             </Button>
                           </div>
                         </TableCell>
@@ -707,8 +603,9 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                               const receiveQty = Math.min(remainingQty, 5) // Default receive 5 or remaining
                               handleReceiveItems(item.poId, item.id, receiveQty)
                             }}
+                            disabled={isReceiving}
                           >
-                            Receive
+                            {isReceiving ? 'Receiving...' : 'Receive'}
                           </Button>
                         </TableCell>
                       </TableRow>

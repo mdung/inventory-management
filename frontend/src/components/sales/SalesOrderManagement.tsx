@@ -9,54 +9,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Progress } from '@/components/ui/progress'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { salesApi, SalesOrder, CreateSalesOrderRequest, UpdateSalesOrderRequest } from '@/services/salesApi'
+import { useToast } from '@/hooks/use-toast'
 import SalesOrderForm from './SalesOrderForm'
 import PickingWorkflow from './PickingWorkflow'
 
-interface SalesOrder {
-  id: string
-  orderNumber: string
-  customerName: string
-  customerId: string
-  orderDate: string
-  requestedDeliveryDate: string
-  status: 'DRAFT' | 'CONFIRMED' | 'PROCESSING' | 'PICKING' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
-  totalAmount: number
-  currency: string
-  warehouseName: string
-  salespersonName: string
-  items: SalesOrderItem[]
-  shippingAddress: {
-    addressLine1: string
-    city: string
-    state: string
-    postalCode: string
-    country: string
-  }
-  notes: string
-  lastUpdated: string
-}
-
-interface SalesOrderItem {
-  id: string
-  productName: string
-  productCode: string
-  quantity: number
-  pickedQuantity: number
-  packedQuantity: number
-  shippedQuantity: number
-  unitPrice: number
-  lineTotal: number
-  status: 'PENDING' | 'PICKING' | 'PICKED' | 'PACKED' | 'SHIPPED'
-}
+// Interfaces are now imported from salesApi
 
 interface SalesOrderManagementProps {
   isNew?: boolean
 }
 
 const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = false }) => {
-  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
-  const [filteredSalesOrders, setFilteredSalesOrders] = useState<SalesOrder[]>([])
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [customerFilter, setCustomerFilter] = useState('all')
@@ -65,90 +32,32 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
   const [selectedSO, setSelectedSO] = useState<SalesOrder | null>(null)
   const [isPickingOpen, setIsPickingOpen] = useState(false)
 
-  // Mock data - replace with actual API calls
-  useEffect(() => {
-    const mockSalesOrders: SalesOrder[] = [
-      {
-        id: '1',
-        orderNumber: 'SO-2024-001',
-        customerName: 'ABC Corporation',
-        customerId: 'CUST-001',
-        orderDate: '2024-01-15',
-        requestedDeliveryDate: '2024-01-22',
-        status: 'PICKING',
-        priority: 'HIGH',
-        totalAmount: 2599.98,
-        currency: 'USD',
-        warehouseName: 'Main Distribution Center',
-        salespersonName: 'Sarah Johnson',
-        items: [
-          {
-            id: '1',
-            productName: 'Laptop Dell XPS 13',
-            productCode: 'LAP-DELL-XPS13-001',
-            quantity: 2,
-            pickedQuantity: 1,
-            packedQuantity: 0,
-            shippedQuantity: 0,
-            unitPrice: 1299.99,
-            lineTotal: 2599.98,
-            status: 'PICKING'
-          }
-        ],
-        shippingAddress: {
-          addressLine1: '123 Business Ave',
-          city: 'New York',
-          state: 'NY',
-          postalCode: '10001',
-          country: 'USA'
-        },
-        notes: 'High priority customer order',
-        lastUpdated: '2024-01-15'
-      },
-      {
-        id: '2',
-        orderNumber: 'SO-2024-002',
-        customerName: 'XYZ Company',
-        customerId: 'CUST-002',
-        orderDate: '2024-01-14',
-        requestedDeliveryDate: '2024-01-28',
-        status: 'CONFIRMED',
-        priority: 'MEDIUM',
-        totalAmount: 399.95,
-        currency: 'USD',
-        warehouseName: 'Main Distribution Center',
-        salespersonName: 'Mike Wilson',
-        items: [
-          {
-            id: '2',
-            productName: 'Wireless Mouse Logitech MX Master',
-            productCode: 'ACC-LOG-MXMASTER-001',
-            quantity: 5,
-            pickedQuantity: 0,
-            packedQuantity: 0,
-            shippedQuantity: 0,
-            unitPrice: 79.99,
-            lineTotal: 399.95,
-            status: 'PENDING'
-          }
-        ],
-        shippingAddress: {
-          addressLine1: '456 Corporate Blvd',
-          city: 'Chicago',
-          state: 'IL',
-          postalCode: '60601',
-          country: 'USA'
-        },
-        notes: 'Standard order',
-        lastUpdated: '2024-01-14'
-      }
-    ]
-    setSalesOrders(mockSalesOrders)
-    setFilteredSalesOrders(mockSalesOrders)
-  }, [])
+  // Fetch sales orders from API
+  const {
+    data: salesOrders = [],
+    isLoading,
+    error,
+    refetch
+  } = useQuery({
+    queryKey: ['sales-orders'],
+    queryFn: () => {
+      // Debug: Log authentication details
+      const token = localStorage.getItem('accessToken')
+      const tenantId = localStorage.getItem('tenantId')
+      console.log('Sales API Debug:', {
+        hasToken: !!token,
+        tokenLength: token?.length,
+        tenantId,
+        tokenPreview: token?.substring(0, 20) + '...'
+      })
+      return salesApi.getSalesOrders()
+    },
+    staleTime: 2 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+  })
 
   // Filter sales orders based on search and filters
-  useEffect(() => {
+  const filteredSalesOrders = React.useMemo(() => {
     let filtered = salesOrders
 
     if (searchTerm) {
@@ -167,8 +76,77 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
       filtered = filtered.filter(so => so.customerName === customerFilter)
     }
 
-    setFilteredSalesOrders(filtered)
+    return filtered
   }, [salesOrders, searchTerm, statusFilter, customerFilter])
+
+  // Mutations for CRUD operations
+  const createSalesOrderMutation = useMutation({
+    mutationFn: (request: CreateSalesOrderRequest) => salesApi.createSalesOrder(request),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
+      toast({ title: 'Success', description: 'Sales order created successfully' })
+      setIsFormOpen(false)
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to create sales order',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  const updateSalesOrderMutation = useMutation({
+    mutationFn: ({ id, request }: { id: string; request: UpdateSalesOrderRequest }) =>
+      salesApi.updateSalesOrder(id, request),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
+      toast({ title: 'Success', description: 'Sales order updated successfully' })
+      setIsFormOpen(false)
+      setEditingSO(null)
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to update sales order',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  const deleteSalesOrderMutation = useMutation({
+    mutationFn: (id: string) => salesApi.deleteSalesOrder(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
+      toast({ title: 'Success', description: 'Sales order deleted successfully' })
+      if (selectedSO?.id === id) {
+        setSelectedSO(null)
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to delete sales order',
+        variant: 'destructive',
+      })
+    },
+  })
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      salesApi.updateSalesOrderStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
+      toast({ title: 'Success', description: 'Status updated successfully' })
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to update status',
+        variant: 'destructive',
+      })
+    },
+  })
 
   const handleAddSO = () => {
     setEditingSO(null)
@@ -181,82 +159,72 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
   }
 
   const handleDeleteSO = (soId: string) => {
-    setSalesOrders(salesOrders.filter(so => so.id !== soId))
-    if (selectedSO?.id === soId) {
-      setSelectedSO(null)
-    }
+    deleteSalesOrderMutation.mutate(soId)
   }
 
   const handleFormSubmit = (soData: any) => {
     if (editingSO) {
       // Update existing SO
-      setSalesOrders(salesOrders.map(so => so.id === editingSO.id ? { ...so, ...soData } : so))
-    } else {
-      // Add new SO
-      const newSO: SalesOrder = {
-        ...soData,
-        id: Date.now().toString(),
-        orderNumber: `SO-${new Date().getFullYear()}-${String(salesOrders.length + 1).padStart(3, '0')}`,
-        status: 'DRAFT',
-        lastUpdated: new Date().toISOString().split('T')[0]
+      const updateRequest: UpdateSalesOrderRequest = {
+        expectedShipDate: soData.requestedDeliveryDate,
+        notes: soData.notes,
+        lines: soData.items?.map((item: any) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          notes: item.notes
+        })) || []
       }
-      setSalesOrders([...salesOrders, newSO])
+      updateSalesOrderMutation.mutate({ id: editingSO.id, request: updateRequest })
+    } else {
+      // Create new SO
+      const createRequest: CreateSalesOrderRequest = {
+        soNumber: soData.orderNumber || `SO-${new Date().getFullYear()}-${String(Date.now()).slice(-3)}`,
+        customerId: soData.customerId,
+        warehouseId: soData.warehouseId,
+        orderDate: soData.orderDate,
+        expectedShipDate: soData.requestedDeliveryDate,
+        notes: soData.notes,
+        lines: soData.items?.map((item: any) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          notes: item.notes
+        })) || []
+      }
+      createSalesOrderMutation.mutate(createRequest)
     }
-    setIsFormOpen(false)
-    setEditingSO(null)
   }
 
   const handleStartPicking = (soId: string) => {
-    setSalesOrders(salesOrders.map(so => {
-      if (so.id === soId) {
-        return {
-          ...so,
-          status: 'PICKING',
-          lastUpdated: new Date().toISOString().split('T')[0]
-        }
-      }
-      return so
-    }))
+    updateStatusMutation.mutate({ id: soId, status: 'APPROVED' })
   }
 
   const handleCompletePicking = (soId: string) => {
-    setSalesOrders(salesOrders.map(so => {
-      if (so.id === soId) {
-        const updatedItems = so.items.map(item => ({
-          ...item,
-          pickedQuantity: item.quantity,
-          status: 'PICKED' as const
-        }))
-
-        return {
-          ...so,
-          status: 'PACKED',
-          items: updatedItems,
-          lastUpdated: new Date().toISOString().split('T')[0]
-        }
-      }
-      return so
-    }))
+    updateStatusMutation.mutate({ id: soId, status: 'PARTIALLY_SHIPPED' })
   }
 
   const handleShipOrder = (soId: string) => {
-    setSalesOrders(salesOrders.map(so => {
-      if (so.id === soId) {
-        const updatedItems = so.items.map(item => ({
-          ...item,
-          shippedQuantity: item.quantity,
-          status: 'SHIPPED' as const
+    const salesOrder = salesOrders.find(so => so.id === soId)
+    if (salesOrder) {
+      const shipRequest = {
+        lines: salesOrder.items.map(item => ({
+          lineId: item.id,
+          quantityShipped: item.quantity,
+          notes: `Shipped on ${new Date().toISOString().split('T')[0]}`
         }))
-
-        return {
-          ...so,
-          status: 'SHIPPED',
-          items: updatedItems,
-          lastUpdated: new Date().toISOString().split('T')[0]
-        }
       }
-      return so
-    }))
+      salesApi.shipSalesOrder(soId, shipRequest).then(() => {
+        queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
+        toast({ title: 'Success', description: 'Order shipped successfully' })
+      }).catch((error: any) => {
+        toast({
+          title: 'Error',
+          description: error.response?.data?.message || 'Failed to ship order',
+          variant: 'destructive',
+        })
+      })
+    }
   }
 
   const getStatusColor = (status: string) => {
@@ -333,6 +301,57 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
   const confirmedCount = salesOrders.filter(so => so.status === 'CONFIRMED').length
   const pickingCount = salesOrders.filter(so => so.status === 'PICKING').length
   const totalValue = salesOrders.reduce((sum, so) => sum + so.totalAmount, 0)
+
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Sales Order Management</h1>
+            <p className="text-muted-foreground">Loading sales orders...</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Loading sales orders...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Show error state
+  if (error) {
+    const errorMessage = error?.response?.data?.message || error?.message || 'Failed to load sales orders'
+    const statusCode = error?.response?.status
+    
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Sales Order Management</h1>
+            <p className="text-muted-foreground">Error loading sales orders</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <p className="text-destructive mb-2">Failed to load sales orders</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              {statusCode === 401 ? 'Authentication failed. Please log in again.' : errorMessage}
+            </p>
+            {statusCode === 401 ? (
+              <Button onClick={() => window.location.href = '/login'}>Go to Login</Button>
+            ) : (
+              <Button onClick={() => refetch()}>Retry</Button>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -494,6 +513,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
                               e.stopPropagation()
                               handleEditSO(so)
                             }}
+                            disabled={updateSalesOrderMutation.isPending}
                           >
                             Edit
                           </Button>
@@ -504,6 +524,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
                               e.stopPropagation()
                               handleDeleteSO(so.id)
                             }}
+                            disabled={deleteSalesOrderMutation.isPending}
                           >
                             Delete
                           </Button>
@@ -560,6 +581,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
                               <Button
                                 size="sm"
                                 onClick={() => handleStartPicking(so.id)}
+                                disabled={updateStatusMutation.isPending}
                               >
                                 Start Picking
                               </Button>
@@ -568,6 +590,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
                               <Button
                                 size="sm"
                                 onClick={() => handleCompletePicking(so.id)}
+                                disabled={updateStatusMutation.isPending}
                               >
                                 Complete Picking
                               </Button>
@@ -624,6 +647,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
                           <Button
                             size="sm"
                             onClick={() => handleShipOrder(so.id)}
+                            disabled={updateStatusMutation.isPending}
                           >
                             Ship Order
                           </Button>

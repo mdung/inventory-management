@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/purchase-orders")
+@RequestMapping("/v1/purchase-orders")
 @RequiredArgsConstructor
 @Slf4j
 public class PurchaseOrderController {
@@ -168,5 +168,18 @@ public class PurchaseOrderController {
         List<PurchaseOrderResponse> purchaseOrders = purchaseOrderManagementService.getPurchaseOrdersByStatus(status, tenantId);
         
         return ResponseEntity.ok(ApiResponse.success(purchaseOrders, "Purchase orders retrieved successfully"));
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    public ResponseEntity<ApiResponse<PurchaseOrderSummaryResponse>> getPurchaseOrderSummary(
+            HttpServletRequest request) {
+        
+        String tenantId = (String) request.getAttribute("tenantId");
+        log.debug("Getting purchase order summary for tenant: {}", tenantId);
+        
+        PurchaseOrderSummaryResponse summary = purchaseOrderManagementService.getPurchaseOrderSummary(tenantId);
+        
+        return ResponseEntity.ok(ApiResponse.success(summary, "Purchase order summary retrieved successfully"));
     }
 }

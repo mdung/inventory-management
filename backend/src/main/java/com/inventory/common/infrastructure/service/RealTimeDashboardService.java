@@ -478,7 +478,7 @@ public class RealTimeDashboardService {
                 try {
                     totalStockValue = totalStockValue.add(stockItemRepository.calculateTotalInventoryValue(tenantId));
                     totalLowStockItems += stockItemRepository.countLowStockProducts(tenantId);
-                    totalPendingOrders += salesOrderRepository.findByStatusAndTenantId("PENDING", tenantId).size();
+                    totalPendingOrders += salesOrderRepository.findByStatusAndTenantId(com.inventory.sales.domain.entity.SalesOrder.SalesOrderStatus.DRAFT, tenantId).size();
                 } catch (Exception e) {
                     log.warn("Error getting metrics for tenant: {}", tenantId, e);
                 }

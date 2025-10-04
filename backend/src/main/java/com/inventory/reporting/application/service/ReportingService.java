@@ -1,6 +1,6 @@
 package com.inventory.reporting.application.service;
 
-import com.inventory.common.domain.exception.ResourceNotFoundException;
+import java.math.RoundingMode;
 import com.inventory.inventory.domain.entity.StockItem;
 import com.inventory.inventory.domain.entity.StockMovement;
 import com.inventory.inventory.domain.repository.StockItemRepository;
@@ -60,7 +60,7 @@ public class ReportingService {
         List<StockItem> allStockItems = stockItemRepository.findByTenantId(tenantId);
         Map<String, Long> statusDistribution = allStockItems.stream()
                 .collect(Collectors.groupingBy(
-                        item -> item.isActive() ? "ACTIVE" : "INACTIVE",
+                        item -> Optional.ofNullable(item.getStatus()).orElse("ACTIVE"),
                         Collectors.counting()
                 ));
         
@@ -104,7 +104,7 @@ public class ReportingService {
                 tenantId, startDate, endDate);
         
         Page<StockMovement> movements = stockMovementRepository.findBySearchCriteria(
-                null, null, null, null, startDate, endDate, null, null, tenantId, pageable);
+                null, null, null, null, startDate, endDate, tenantId, pageable);
         
         // Calculate movement statistics
         Map<String, Long> movementTypeCounts = movements.getContent().stream()
@@ -211,7 +211,7 @@ public class ReportingService {
         
         // Calculate average order value
         BigDecimal averageOrderValue = totalOrders > 0 ? 
-                totalSalesValue.divide(BigDecimal.valueOf(totalOrders), 2, BigDecimal.ROUND_HALF_UP) : 
+                totalSalesValue.divide(BigDecimal.valueOf(totalOrders), 2, RoundingMode.HALF_UP) : 
                 BigDecimal.ZERO;
         
         // Get top selling products
@@ -280,7 +280,7 @@ public class ReportingService {
         
         // Calculate average order value
         BigDecimal averageOrderValue = totalOrders > 0 ? 
-                totalPurchaseValue.divide(BigDecimal.valueOf(totalOrders), 2, BigDecimal.ROUND_HALF_UP) : 
+                totalPurchaseValue.divide(BigDecimal.valueOf(totalOrders), 2, RoundingMode.HALF_UP) : 
                 BigDecimal.ZERO;
         
         // Get top purchased products

@@ -15,17 +15,13 @@ import com.inventory.masterdata.domain.repository.ProductRepository;
 import com.inventory.masterdata.domain.repository.WarehouseRepository;
 import com.inventory.inventory.domain.service.InventoryPostingService;
 import com.inventory.inventory.domain.service.StockReservationService;
-import com.inventory.inventory.domain.enums.MovementType;
-import com.inventory.inventory.domain.enums.ReservationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -44,61 +40,82 @@ public class SalesOrderManagementService {
     private final StockReservationService stockReservationService;
 
     @Transactional(readOnly = true)
-    public Page<SalesOrderResponse> searchSalesOrders(SalesOrderSearchRequest searchRequest, Pageable pageable, String tenantId) {
-        log.debug("Searching sales orders with criteria: {} for tenant: {}", searchRequest, tenantId);
-        
+    public Page<SalesOrderResponse> searchSalesOrders(
+            SalesOrderSearchRequest searchRequest,
+            Pageable pageable,
+            String tenantId) {
+
         Page<SalesOrder> salesOrders = salesOrderRepository.findBySearchCriteria(
                 searchRequest.getCustomerId(),
-                searchRequest.getStatus(),
+                parseStatusOrNull(searchRequest.getStatus()),   // <-- enum
                 searchRequest.getDateFrom(),
                 searchRequest.getDateTo(),
                 likeOrNull(searchRequest.getOrderNumber()),
                 tenantId,
                 pageable
         );
-        
+
         return salesOrders.map(this::mapToSalesOrderResponse);
     }
 
     @Transactional(readOnly = true)
+    public List<SalesOrderResponse> getSalesOrdersByStatus(String status, String tenantId) {
+        SalesOrder.SalesOrderStatus enumStatus = parseStatusOrNull(status);
+        List<SalesOrder> salesOrders = (enumStatus == null)
+                ? List.of()
+                : salesOrderRepository.findByStatusAndTenantId(enumStatus, tenantId);
+
+        return salesOrders.stream()
+                .map(this::mapToSalesOrderResponse)
+                .collect(Collectors.toList());
+    }
+
+    private static SalesOrder.SalesOrderStatus parseStatusOrNull(String s) {
+        if (s == null || s.isBlank()) return null;
+        return SalesOrder.SalesOrderStatus.valueOf(s.trim().toUpperCase());
+    }
+
+    // --- helpers ---
+
+    @Transactional(readOnly = true)
     public SalesOrderResponse getSalesOrderById(UUID salesOrderId, String tenantId) {
         log.debug("Getting sales order by ID: {} for tenant: {}", salesOrderId, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findByIdAndTenantId(salesOrderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
-        
+
         return mapToSalesOrderResponse(salesOrder);
     }
 
     @Transactional(readOnly = true)
     public SalesOrderResponse getSalesOrderByOrderNumber(String soNumber, String tenantId) {
         log.debug("Getting sales order by SO number: {} for tenant: {}", soNumber, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findBySoNumberAndTenantId(soNumber, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with SO number: " + soNumber));
-        
+
         return mapToSalesOrderResponse(salesOrder);
     }
 
     @Transactional
     public SalesOrderResponse createSalesOrder(CreateSalesOrderRequest request, String tenantId) {
         log.info("Creating new sales order for customer: {} for tenant: {}", request.getCustomerId(), tenantId);
-        
+
         validateCreateSalesOrderRequest(request);
-        
+
         // Check if SO number already exists
         if (salesOrderRepository.existsBySoNumberAndTenantId(request.getSoNumber(), tenantId)) {
             throw new BusinessException("Sales order with SO number '" + request.getSoNumber() + "' already exists");
         }
-        
+
         // Validate customer exists
         Customer customer = customerRepository.findByIdAndTenantId(request.getCustomerId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found with ID: " + request.getCustomerId()));
-        
+
         // Validate warehouse exists
         Warehouse warehouse = warehouseRepository.findByIdAndTenantId(request.getWarehouseId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + request.getWarehouseId()));
-        
+
         // Create sales order
         SalesOrder salesOrder = SalesOrder.builder()
                 .soNumber(request.getSoNumber())
@@ -110,83 +127,83 @@ public class SalesOrderManagementService {
                 .notes(request.getNotes())
                 .tenantId(tenantId)
                 .build();
-        
+
         SalesOrder savedSalesOrder = salesOrderRepository.save(salesOrder);
-        
+
         // Create sales order lines
         List<SalesOrderLine> lines = request.getLines().stream()
                 .map(lineRequest -> createSalesOrderLine(lineRequest, savedSalesOrder, tenantId))
                 .collect(Collectors.toList());
-        
+
         salesOrderLineRepository.saveAll(lines);
-        
+
         // Update total amounts
         savedSalesOrder.setTotalAmount(calculateTotalAmount(lines));
         savedSalesOrder.setTotalQuantity(calculateTotalQuantity(lines));
-        
+
         SalesOrder finalSalesOrder = salesOrderRepository.save(savedSalesOrder);
-        
+
         log.info("Sales order created successfully with ID: {}", finalSalesOrder.getId());
-        
+
         return mapToSalesOrderResponse(finalSalesOrder);
     }
 
     @Transactional
     public SalesOrderResponse updateSalesOrder(UUID salesOrderId, UpdateSalesOrderRequest request, String tenantId) {
         log.info("Updating sales order with ID: {} for tenant: {}", salesOrderId, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findByIdAndTenantId(salesOrderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
-        
+
         // Check if order can be updated
         if (!canUpdateSalesOrder(salesOrder)) {
             throw new BusinessException("Sales order cannot be updated in current status: " + salesOrder.getStatus());
         }
-        
+
         validateUpdateSalesOrderRequest(request);
-        
+
         // Update fields
         salesOrder.setExpectedShipDate(request.getExpectedShipDate().atStartOfDay());
         salesOrder.setNotes(request.getNotes());
-        
+
         // Update lines if provided
         if (request.getLines() != null && !request.getLines().isEmpty()) {
             // Remove existing lines
             salesOrderLineRepository.deleteBySalesOrderId(salesOrderId);
-            
+
             // Create new lines
             List<SalesOrderLine> lines = request.getLines().stream()
                     .map(lineRequest -> createSalesOrderLine(lineRequest, salesOrder, tenantId))
                     .collect(Collectors.toList());
-            
+
             salesOrderLineRepository.saveAll(lines);
-            
+
             // Update total amounts
             salesOrder.setTotalAmount(calculateTotalAmount(lines));
             salesOrder.setTotalQuantity(calculateTotalQuantity(lines));
         }
-        
+
         SalesOrder updatedSalesOrder = salesOrderRepository.save(salesOrder);
         log.info("Sales order updated successfully with ID: {}", updatedSalesOrder.getId());
-        
+
         return mapToSalesOrderResponse(updatedSalesOrder);
     }
 
     @Transactional
     public void deleteSalesOrder(UUID salesOrderId, String tenantId) {
         log.info("Deleting sales order with ID: {} for tenant: {}", salesOrderId, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findByIdAndTenantId(salesOrderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
-        
+
         // Check if order can be deleted
         if (!canDeleteSalesOrder(salesOrder)) {
             throw new BusinessException("Sales order cannot be deleted in current status: " + salesOrder.getStatus());
         }
-        
+
         // Delete lines first
         salesOrderLineRepository.deleteBySalesOrderId(salesOrderId);
-        
+
         // Delete sales order
         salesOrderRepository.delete(salesOrder);
         log.info("Sales order deleted successfully with ID: {}", salesOrderId);
@@ -195,16 +212,17 @@ public class SalesOrderManagementService {
     @Transactional
     public void updateSalesOrderStatus(UUID salesOrderId, String status, String tenantId) {
         log.info("Updating sales order status to: {} for sales order ID: {} and tenant: {}", status, salesOrderId, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findByIdAndTenantId(salesOrderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
-        
+
         // Validate status transition
         if (!isValidStatusTransition(salesOrder.getStatus().name(), status)) {
             throw new BusinessException("Invalid status transition from " + salesOrder.getStatus() + " to " + status);
         }
-        
-        salesOrder.setStatus(SalesOrder.SalesOrderStatus.valueOf(status));
+
+        salesOrder.setStatus(SalesOrder.SalesOrderStatus.valueOf(status.trim().toUpperCase()));
+
         salesOrderRepository.save(salesOrder);
         log.info("Sales order status updated successfully to: {}", status);
     }
@@ -212,20 +230,20 @@ public class SalesOrderManagementService {
     @Transactional
     public void shipSalesOrder(UUID salesOrderId, ShipSalesOrderRequest request, String tenantId) {
         log.info("Shipping sales order with ID: {} for tenant: {}", salesOrderId, tenantId);
-        
+
         SalesOrder salesOrder = salesOrderRepository.findByIdAndTenantId(salesOrderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sales order not found with ID: " + salesOrderId));
-        
+
         // Check if order can be shipped
-        if (!SalesOrder.SalesOrderStatus.APPROVED.equals(salesOrder.getStatus())) {
-            throw new BusinessException("Sales order must be approved before shipping");
+        if (!SalesOrder.SalesOrderStatus.CONFIRMED.equals(salesOrder.getStatus())) {
+            throw new BusinessException("Sales order must be confirmed before shipping");
         }
-        
+
         // Process each shipped line
         for (ShipSalesOrderRequest.ShipLineRequest lineRequest : request.getLines()) {
             SalesOrderLine line = salesOrderLineRepository.findByIdAndTenantId(lineRequest.getLineId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Sales order line not found with ID: " + lineRequest.getLineId()));
-            
+
             // Post inventory movement
             inventoryPostingService.postMovement(
                     line.getProduct().getId(),
@@ -239,18 +257,18 @@ public class SalesOrderManagementService {
                     lineRequest.getNotes(),
                     tenantId
             );
-            
+
             // Update shipped quantity
             line.setQuantityShipped(line.getQuantityShipped().add(lineRequest.getQuantityShipped()));
         }
-        
+
         // Update order status
         if (isFullyShipped(salesOrder)) {
-            salesOrder.setStatus(SalesOrder.SalesOrderStatus.FULLY_SHIPPED);
+            salesOrder.setStatus(SalesOrder.SalesOrderStatus.SHIPPED);
         } else {
-            salesOrder.setStatus(SalesOrder.SalesOrderStatus.PARTIALLY_SHIPPED);
+            salesOrder.setStatus(SalesOrder.SalesOrderStatus.PACKED);
         }
-        
+
         salesOrderRepository.save(salesOrder);
         log.info("Sales order shipped successfully with ID: {}", salesOrderId);
     }
@@ -258,28 +276,19 @@ public class SalesOrderManagementService {
     @Transactional(readOnly = true)
     public List<SalesOrderResponse> getSalesOrdersByCustomer(UUID customerId, String tenantId) {
         log.debug("Getting sales orders for customer: {} and tenant: {}", customerId, tenantId);
-        
+
         List<SalesOrder> salesOrders = salesOrderRepository.findByCustomerIdAndTenantId(customerId, tenantId);
         return salesOrders.stream()
                 .map(this::mapToSalesOrderResponse)
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
-    public List<SalesOrderResponse> getSalesOrdersByStatus(String status, String tenantId) {
-        log.debug("Getting sales orders with status: {} for tenant: {}", status, tenantId);
-        
-        List<SalesOrder> salesOrders = salesOrderRepository.findByStatusAndTenantId(status, tenantId);
-        return salesOrders.stream()
-                .map(this::mapToSalesOrderResponse)
-                .collect(Collectors.toList());
-    }
 
     private SalesOrderLine createSalesOrderLine(CreateSalesOrderLineRequest lineRequest, SalesOrder salesOrder, String tenantId) {
         // Validate product exists
         Product product = productRepository.findByIdAndTenantId(lineRequest.getProductId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with ID: " + lineRequest.getProductId()));
-        
+
         return SalesOrderLine.builder()
                 .salesOrder(salesOrder)
                 .product(product)
@@ -303,28 +312,39 @@ public class SalesOrderManagementService {
     }
 
     private boolean canUpdateSalesOrder(SalesOrder salesOrder) {
-        return "PENDING".equals(salesOrder.getStatus()) || "APPROVED".equals(salesOrder.getStatus());
+        return SalesOrder.SalesOrderStatus.DRAFT.equals(salesOrder.getStatus()) || 
+               SalesOrder.SalesOrderStatus.CONFIRMED.equals(salesOrder.getStatus());
     }
 
     private boolean canDeleteSalesOrder(SalesOrder salesOrder) {
-        return "PENDING".equals(salesOrder.getStatus());
+        return SalesOrder.SalesOrderStatus.DRAFT.equals(salesOrder.getStatus());
     }
 
     private boolean isValidStatusTransition(String currentStatus, String newStatus) {
         // Define valid status transitions
-        if ("PENDING".equals(currentStatus)) {
-            return "APPROVED".equals(newStatus) || "CANCELLED".equals(newStatus);
-        } else if ("APPROVED".equals(currentStatus)) {
-            return "PARTIALLY_SHIPPED".equals(newStatus) || "SHIPPED".equals(newStatus) || "CANCELLED".equals(newStatus);
-        } else if ("PARTIALLY_SHIPPED".equals(currentStatus)) {
-            return "SHIPPED".equals(newStatus);
+        if ("DRAFT".equals(currentStatus)) {
+            return "CONFIRMED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("CONFIRMED".equals(currentStatus)) {
+            return "ALLOCATED".equals(newStatus) || "PICKING".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("ALLOCATED".equals(currentStatus)) {
+            return "PICKING".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("PICKING".equals(currentStatus)) {
+            return "PICKED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("PICKED".equals(currentStatus)) {
+            return "PACKING".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("PACKING".equals(currentStatus)) {
+            return "PACKED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("PACKED".equals(currentStatus)) {
+            return "SHIPPED".equals(newStatus) || "CANCELLED".equals(newStatus);
+        } else if ("SHIPPED".equals(currentStatus)) {
+            return "DELIVERED".equals(newStatus) || "CANCELLED".equals(newStatus);
         }
         return false;
     }
 
     private boolean isFullyShipped(SalesOrder salesOrder) {
         List<SalesOrderLine> lines = salesOrderLineRepository.findBySalesOrderId(salesOrder.getId());
-        return lines.stream().allMatch(line -> 
+        return lines.stream().allMatch(line ->
                 line.getQuantityShipped().compareTo(line.getQuantity()) >= 0);
     }
 
@@ -354,17 +374,21 @@ public class SalesOrderManagementService {
                 .stream()
                 .map(this::mapToSalesOrderLineResponse)
                 .collect(Collectors.toList());
-        
+
+        // Warehouse in entity is represented by warehouseId (no relation). Guard against nulls elsewhere as well.
+        UUID warehouseId = salesOrder.getWarehouseId();
+        String warehouseName = null; // Not directly available without join; keep null or enrich upstream
+
         return SalesOrderResponse.builder()
                 .id(salesOrder.getId())
                 .orderNumber(salesOrder.getOrderNumber())
-                .customerId(salesOrder.getCustomer().getId())
-                .customerName(salesOrder.getCustomer().getName())
-                .warehouseId(salesOrder.getWarehouse().getId())
-                .warehouseName(salesOrder.getWarehouse().getName())
-                .orderDate(salesOrder.getOrderDate().toLocalDate())
-                .expectedShipDate(salesOrder.getExpectedShipDate().toLocalDate())
-                .status(salesOrder.getStatus().name())
+                .customerId(salesOrder.getCustomer() != null ? salesOrder.getCustomer().getId() : null)
+                .customerName(salesOrder.getCustomer() != null ? salesOrder.getCustomer().getName() : null)
+                .warehouseId(warehouseId)
+                .warehouseName(warehouseName)
+                .orderDate(salesOrder.getOrderDate() != null ? salesOrder.getOrderDate().toLocalDate() : null)
+                .expectedShipDate(salesOrder.getExpectedShipDate() != null ? salesOrder.getExpectedShipDate().toLocalDate() : null)
+                .status(salesOrder.getStatus() != null ? salesOrder.getStatus().name() : null)
                 .totalAmount(salesOrder.getTotalAmount())
                 .totalQuantity(salesOrder.getTotalQuantity())
                 .notes(salesOrder.getNotes())
@@ -393,9 +417,7 @@ public class SalesOrderManagementService {
      * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
      */
     private static String likeOrNull(String s) {
-        if (s == null || s.trim().isEmpty()) {
-            return null;
-        }
-        return "%" + s.trim().toLowerCase() + "%";
+        if (s == null || s.isBlank()) return null;
+        return "%" + s.trim() + "%";
     }
 }

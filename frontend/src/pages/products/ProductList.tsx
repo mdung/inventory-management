@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Table, Tag, Input, Select, message, Typography, Space, Button, Form } from 'antd';
+import { Table, Tag, Input, Select, message, Typography, Space, Button, Form, Row, Col, Checkbox } from 'antd';
 import { SearchOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { TablePaginationConfig } from 'antd/es/table';
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
@@ -141,9 +141,10 @@ const ProductList: React.FC = () => {
   };
 
   // Handle search
-  const handleSearch = (values: Partial<ProductSearchParams>) => {
+  const handleSearch = (search: string) => {
     const params: ProductSearchParams = {
-      ...values,
+      ...searchParams,
+      search,
       page: 1,
       pageSize: pagination.pageSize || 10,
     };
@@ -192,10 +193,10 @@ const ProductList: React.FC = () => {
       setLoading(true);
       
       if (editingProduct) {
-        await updateProduct(editingProduct.id, values as UpdateProductRequest);
+        await updateProduct(editingProduct.id, values);
         message.success('Product updated successfully');
       } else {
-        await createProduct(values as CreateProductRequest);
+        await createProduct(values);
         message.success('Product created successfully');
       }
       
@@ -504,7 +505,7 @@ const ProductList: React.FC = () => {
       })),
       style: { width: 150 },
       allowClear: true,
-    }
+    },
     {
       key: 'search',
       label: 'Search',

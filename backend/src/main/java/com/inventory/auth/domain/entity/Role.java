@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
 
@@ -14,8 +15,8 @@ import java.util.Set;
 
 @Entity
 @Table(name = "roles", indexes = {
-    @Index(name = "idx_roles_tenant_id", columnList = "tenant_id"),
-    @Index(name = "idx_roles_code", columnList = "tenant_id, code")
+        @Index(name = "idx_roles_tenant_id", columnList = "tenant_id"),
+        @Index(name = "idx_roles_code", columnList = "tenant_id, code")
 })
 @SQLDelete(sql = "UPDATE roles SET deleted_at = NOW() WHERE id = ?")
 @Where(clause = "deleted_at IS NULL")
@@ -23,7 +24,7 @@ import java.util.Set;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@SuperBuilder
 @EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
 public class Role extends BaseEntity implements TenantAware {
 
@@ -49,9 +50,9 @@ public class Role extends BaseEntity implements TenantAware {
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
-        name = "role_permissions",
-        joinColumns = @JoinColumn(name = "role_id"),
-        inverseJoinColumns = @JoinColumn(name = "permission_id")
+            name = "role_permissions",
+            joinColumns = @JoinColumn(name = "role_id"),
+            inverseJoinColumns = @JoinColumn(name = "permission_id")
     )
     private Set<Permission> permissions = new HashSet<>();
 
@@ -59,10 +60,21 @@ public class Role extends BaseEntity implements TenantAware {
     @Column(name = "version")
     private Long version;
 
+    // TenantAware overrides
+    @Override
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    @Override
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
+
     // Business methods
     public boolean hasPermission(String permissionCode) {
         return permissions.stream()
-            .anyMatch(permission -> permission.getCode().equals(permissionCode));
+                .anyMatch(permission -> permission.getCode().equals(permissionCode));
     }
 
     public void addPermission(Permission permission) {

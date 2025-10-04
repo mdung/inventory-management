@@ -271,7 +271,7 @@ public class InventoryPostingService {
                 .availableQuantity(BigDecimal.ZERO)
                 .unitCost(BigDecimal.ZERO)
                 .lastMovementDate(LocalDateTime.now())
-                .isActive(true)
+                .status("ACTIVE")
                 .build();
 
         return newItem;

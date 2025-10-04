@@ -6,14 +6,15 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
 
 @Entity
 @Table(name = "permissions", indexes = {
-    @Index(name = "idx_permissions_tenant_id", columnList = "tenant_id"),
-    @Index(name = "idx_permissions_code", columnList = "tenant_id, code"),
-    @Index(name = "idx_permissions_module", columnList = "tenant_id, module")
+        @Index(name = "idx_permissions_tenant_id", columnList = "tenant_id"),
+        @Index(name = "idx_permissions_code", columnList = "tenant_id, code"),
+        @Index(name = "idx_permissions_module", columnList = "tenant_id, module")
 })
 @SQLDelete(sql = "UPDATE permissions SET deleted_at = NOW() WHERE id = ?")
 @Where(clause = "deleted_at IS NULL")
@@ -21,7 +22,7 @@ import org.hibernate.annotations.Where;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@SuperBuilder
 @EqualsAndHashCode(callSuper = true, onlyExplicitlyIncluded = true)
 public class Permission extends BaseEntity implements TenantAware {
 
@@ -58,6 +59,17 @@ public class Permission extends BaseEntity implements TenantAware {
     @Version
     @Column(name = "version")
     private Long version;
+
+    // TenantAware overrides
+    @Override
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    @Override
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
 
     // Business methods
     public boolean isSystemPermission() {
