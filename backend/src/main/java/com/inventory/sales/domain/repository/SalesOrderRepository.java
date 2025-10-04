@@ -26,24 +26,26 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
     List<SalesOrder> findByStatusAndTenantId(SalesOrder.SalesOrderStatus status, String tenantId);
 
     @Query("""
-           SELECT so FROM SalesOrder so
-           WHERE (:customerId IS NULL OR so.customer.id = :customerId)
-            AND (
-                 :status IS NULL
-                 OR CAST(so.status AS string) = CAST(:status AS string)
-            )
-             AND (:dateFrom   IS NULL OR so.orderDate >= :dateFrom)
-             AND (:dateTo     IS NULL OR so.orderDate <= :dateTo)
-             AND (:soNumberLike IS NULL OR LOWER(so.soNumber) LIKE LOWER(:soNumberLike))
-             AND so.tenantId = :tenantId
-           """)
+  SELECT so FROM SalesOrder so
+  WHERE COALESCE(:customerId, so.customer.id) = so.customer.id
+    AND (:status IS NULL OR so.status = :status)
+    AND so.orderDate >= COALESCE(:dateFrom, so.orderDate)
+    AND so.orderDate <= COALESCE(:dateTo,   so.orderDate)
+    AND (
+         :soNumberLike IS NULL
+         OR LOWER(so.soNumber) LIKE LOWER(CAST(:soNumberLike AS string))
+    )
+    AND so.tenantId = :tenantId
+""")
     Page<SalesOrder> findBySearchCriteria(
             @Param("customerId") java.util.UUID customerId,
-            @Param("status") SalesOrder.SalesOrderStatus status,
-            @Param("dateFrom") java.time.LocalDate dateFrom,
-            @Param("dateTo") java.time.LocalDate dateTo,
-            @Param("soNumberLike") String soNumberLike,
+            @Param("status") com.inventory.sales.domain.entity.SalesOrder.SalesOrderStatus status,
+            @Param("dateFrom") java.time.LocalDateTime dateFrom,   // match the entity field type
+            @Param("dateTo")   java.time.LocalDateTime dateTo,
+            @Param("soNumberLike") String soNumberLike,            // pass already wildcarded: "%abc%"
             @Param("tenantId") String tenantId,
             org.springframework.data.domain.Pageable pageable
     );
+
+
 }

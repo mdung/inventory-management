@@ -25,6 +25,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Service
 @RequiredArgsConstructor
@@ -45,11 +48,17 @@ public class SalesOrderManagementService {
             Pageable pageable,
             String tenantId) {
 
+        LocalDate dateFrom = searchRequest.getDateFrom(); // LocalDate (may be null)
+        LocalDate dateTo   = searchRequest.getDateTo();   // LocalDate (may be null)
+
+        LocalDateTime fromTs = (dateFrom == null) ? null : dateFrom.atStartOfDay();
+        LocalDateTime toTs   = (dateTo   == null) ? null : dateTo.atTime(LocalTime.MAX);
+
         Page<SalesOrder> salesOrders = salesOrderRepository.findBySearchCriteria(
                 searchRequest.getCustomerId(),
                 parseStatusOrNull(searchRequest.getStatus()),   // <-- enum
-                searchRequest.getDateFrom(),
-                searchRequest.getDateTo(),
+                fromTs,
+                toTs,
                 likeOrNull(searchRequest.getOrderNumber()),
                 tenantId,
                 pageable
@@ -312,7 +321,7 @@ public class SalesOrderManagementService {
     }
 
     private boolean canUpdateSalesOrder(SalesOrder salesOrder) {
-        return SalesOrder.SalesOrderStatus.DRAFT.equals(salesOrder.getStatus()) || 
+        return SalesOrder.SalesOrderStatus.DRAFT.equals(salesOrder.getStatus()) ||
                SalesOrder.SalesOrderStatus.CONFIRMED.equals(salesOrder.getStatus());
     }
 
@@ -416,8 +425,7 @@ public class SalesOrderManagementService {
      * Helper method to convert search parameters to LIKE patterns.
      * Returns null if input is null or empty, otherwise returns lowercase string wrapped with % wildcards.
      */
-    private static String likeOrNull(String s) {
-        if (s == null || s.isBlank()) return null;
-        return "%" + s.trim() + "%";
+    private String likeOrNull(String s) {
+        return (s == null || s.isBlank()) ? null : "%" + s + "%";
     }
 }
