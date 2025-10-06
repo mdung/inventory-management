@@ -50,6 +50,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     List<Product> findByIsActiveAndTenantId(Boolean isActive, String tenantId);
 
     /**
+     * Convenience finder for active products for a tenant.
+     */
+    List<Product> findByIsActiveTrueAndTenantId(String tenantId);
+
+    /**
      * Find low stock products for a tenant.
      */
     @Query("SELECT p FROM Product p " +

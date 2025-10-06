@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ public interface PurchaseOrderLineRepository extends JpaRepository<PurchaseOrder
     List<PurchaseOrderLine> findByPurchaseOrderId(UUID purchaseOrderId);
 
     @Modifying
+    @Transactional
     @Query("DELETE FROM PurchaseOrderLine pol WHERE pol.purchaseOrder.id = :purchaseOrderId")
     void deleteByPurchaseOrderId(@Param("purchaseOrderId") UUID purchaseOrderId);
 }

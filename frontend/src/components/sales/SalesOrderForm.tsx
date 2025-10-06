@@ -78,16 +78,16 @@ interface Customer {
   id: string
   name: string
   code: string
-  email: string
-  phone: string
+  email?: string
+  phone?: string
 }
 
 interface Product {
   id: string
   name: string
-  code: string
-  unitPrice: number
-  availableQuantity: number
+  sku: string
+  listPrice?: number
+  standardCost?: number
 }
 
 interface Warehouse {
@@ -117,6 +117,16 @@ const SalesOrderForm: React.FC<SalesOrderFormProps> = ({
 }) => {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null)
+
+  // Debug logging
+  console.log('SalesOrderForm Debug:', {
+    customers: customers.length,
+    warehouses: warehouses.length,
+    products: products.length,
+    isLoading,
+    customersData: customers,
+    warehousesData: warehouses
+  })
 
   const {
     register,
@@ -452,8 +462,8 @@ const SalesOrderForm: React.FC<SalesOrderFormProps> = ({
                           if (product) {
                             updateOrderLine(index, 'productId', value)
                             updateOrderLine(index, 'productName', product.name)
-                            updateOrderLine(index, 'productCode', product.code)
-                            updateOrderLine(index, 'unitPrice', product.unitPrice)
+                            updateOrderLine(index, 'productCode', product.sku)
+                            updateOrderLine(index, 'unitPrice', product.listPrice || product.standardCost || 0)
                           }
                         }}
                         value={watchedOrderLines[index]?.productId || ''}
@@ -464,7 +474,7 @@ const SalesOrderForm: React.FC<SalesOrderFormProps> = ({
                         <SelectContent>
                           {products.map((product) => (
                             <SelectItem key={product.id} value={product.id}>
-                              {product.code} - {product.name}
+                              {product.sku} - {product.name}
                             </SelectItem>
                           ))}
                         </SelectContent>

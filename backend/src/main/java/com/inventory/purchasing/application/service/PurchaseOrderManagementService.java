@@ -232,19 +232,19 @@ public class PurchaseOrderManagementService {
             PurchaseOrderLine line = purchaseOrderLineRepository.findByIdAndTenantId(lineRequest.getLineId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Purchase order line not found with ID: " + lineRequest.getLineId()));
             
-            // Post inventory movement - FIX 5: map MovementType enum
-            inventoryPostingService.postMovement(
-                    line.getProduct().getId(),
-                    purchaseOrder.getWarehouse().getId(),
-                    lineRequest.getLocationId(),
-                    mapMovementType(MovementType.RECEIPT),
-                    lineRequest.getQuantityReceived(),
-                    purchaseOrder.getOrderNumber(),
-                    "PURCHASE_ORDER",
-                    purchaseOrderId,
-                    lineRequest.getNotes(),
-                    tenantId
-            );
+        // Post inventory movement - FIX 5: map MovementType enum
+        inventoryPostingService.postMovement(
+                line.getProduct().getId(),
+                purchaseOrder.getDeliveryWarehouse().getId(),
+                lineRequest.getLocationId(),
+                mapMovementType(MovementType.RECEIPT),
+                lineRequest.getQuantityReceived(),
+                purchaseOrder.getOrderNumber(),
+                "PURCHASE_ORDER",
+                purchaseOrderId,
+                lineRequest.getNotes(),
+                tenantId
+        );
             
             // Update received quantity
             line.setQuantityReceived(line.getQuantityReceived().add(lineRequest.getQuantityReceived()));
@@ -406,8 +406,8 @@ public class PurchaseOrderManagementService {
                 .poNumber(purchaseOrder.getPoNumber())
                 .supplierId(purchaseOrder.getSupplier().getId())
                 .supplierName(purchaseOrder.getSupplier().getName())
-                .warehouseId(purchaseOrder.getWarehouse().getId())
-                .warehouseName(purchaseOrder.getWarehouse().getName())
+                .warehouseId(purchaseOrder.getDeliveryWarehouse().getId())
+                .warehouseName(purchaseOrder.getDeliveryWarehouse().getName())
                 .orderDate(purchaseOrder.getOrderDate() != null ? 
                     purchaseOrder.getOrderDate().toLocalDate() : null)
                 .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate() != null ? 

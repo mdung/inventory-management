@@ -5,9 +5,11 @@ import com.inventory.auth.domain.entity.UserStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,4 +49,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByTenantIdAndUsername(String tenantId, String username);
 
     boolean existsByTenantIdAndEmail(String tenantId, String email);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("UPDATE User u SET u.lastLoginAt = :now, u.failedLoginAttempts = 0 WHERE u.tenantId = :tenantId AND u.username = :username AND u.deletedAt IS NULL")
+    int updateLastLogin(@Param("tenantId") String tenantId,
+                        @Param("username") String username,
+                        @Param("now") LocalDateTime now);
 }

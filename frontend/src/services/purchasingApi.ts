@@ -110,7 +110,7 @@ export interface PurchaseOrderSearchRequest {
 export const purchasingApi = {
   // Get purchase orders with search and pagination
   getPurchaseOrders: async (filters?: PurchaseOrderSearchRequest, page = 0, size = 20) => {
-    const response = await api.get<ApiResponse<Page<BackendPurchaseOrderResponse>>>('/v1/purchase-orders', {
+    const response = await api.get<ApiResponse<Page<BackendPurchaseOrderResponse>>>('/api/v1/purchase-orders', {
       params: { ...filters, page, size },
     })
     return response.data.data.content.map(mapBackendPurchaseOrderToFrontend)
@@ -118,61 +118,61 @@ export const purchasingApi = {
 
   // Get purchase order by ID
   getPurchaseOrderById: async (id: string) => {
-    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse>>(`/v1/purchase-orders/${id}`)
+    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse>>(`/api/v1/purchase-orders/${id}`)
     return mapBackendPurchaseOrderToFrontend(response.data.data)
   },
 
   // Get purchase order by PO number
   getPurchaseOrderByPoNumber: async (poNumber: string) => {
-    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse>>(`/v1/purchase-orders/po-number/${poNumber}`)
+    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse>>(`/api/v1/purchase-orders/po-number/${poNumber}`)
     return mapBackendPurchaseOrderToFrontend(response.data.data)
   },
 
   // Get purchase orders by supplier
   getPurchaseOrdersBySupplier: async (supplierId: string) => {
-    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse[]>>(`/v1/purchase-orders/supplier/${supplierId}`)
+    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse[]>>(`/api/v1/purchase-orders/supplier/${supplierId}`)
     return response.data.data.map(mapBackendPurchaseOrderToFrontend)
   },
 
   // Get purchase orders by status
   getPurchaseOrdersByStatus: async (status: string) => {
-    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse[]>>(`/v1/purchase-orders/status/${status}`)
+    const response = await api.get<ApiResponse<BackendPurchaseOrderResponse[]>>(`/api/v1/purchase-orders/status/${status}`)
     return response.data.data.map(mapBackendPurchaseOrderToFrontend)
   },
 
   // Get purchase order summary
   getPurchaseOrderSummary: async () => {
-    const response = await api.get<ApiResponse<BackendPurchaseOrderSummaryResponse>>('/v1/purchase-orders/summary')
+    const response = await api.get<ApiResponse<BackendPurchaseOrderSummaryResponse>>('/api/v1/purchase-orders/summary')
     return mapBackendPurchaseOrderSummaryToFrontend(response.data.data)
   },
 
   // Create purchase order
   createPurchaseOrder: async (data: any) => {
-    const response = await api.post<ApiResponse<BackendPurchaseOrderResponse>>('/v1/purchase-orders', data)
+    const response = await api.post<ApiResponse<BackendPurchaseOrderResponse>>('/api/v1/purchase-orders', data)
     return mapBackendPurchaseOrderToFrontend(response.data.data)
   },
 
   // Update purchase order
   updatePurchaseOrder: async (id: string, data: any) => {
-    const response = await api.put<ApiResponse<BackendPurchaseOrderResponse>>(`/v1/purchase-orders/${id}`, data)
+    const response = await api.put<ApiResponse<BackendPurchaseOrderResponse>>(`/api/v1/purchase-orders/${id}`, data)
     return mapBackendPurchaseOrderToFrontend(response.data.data)
   },
 
   // Delete purchase order
   deletePurchaseOrder: async (id: string) => {
-    await api.delete<ApiResponse<void>>(`/v1/purchase-orders/${id}`)
+    await api.delete<ApiResponse<void>>(`/api/v1/purchase-orders/${id}`)
   },
 
   // Update purchase order status
   updatePurchaseOrderStatus: async (id: string, status: string) => {
-    await api.patch<ApiResponse<void>>(`/v1/purchase-orders/${id}/status`, null, {
+    await api.patch<ApiResponse<void>>(`/api/v1/purchase-orders/${id}/status`, null, {
       params: { status }
     })
   },
 
   // Receive purchase order
   receivePurchaseOrder: async (id: string, data: any) => {
-    await api.post<ApiResponse<void>>(`/v1/purchase-orders/${id}/receive`, data)
+    await api.post<ApiResponse<void>>(`/api/v1/purchase-orders/${id}/receive`, data)
   },
 }
 

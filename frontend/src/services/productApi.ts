@@ -63,4 +63,10 @@ export const productApi = {
   getProductById: (id: string) => {
     return api.get<ApiResponse<ProductResponse>>(`/v1/products/${id}`)
   },
+
+  // Get active products (for dropdowns)
+  getActiveProducts: async () => {
+    const response = await api.get<ApiResponse<ProductResponse[]>>('/v1/products/active')
+    return response.data.data
+  },
 }

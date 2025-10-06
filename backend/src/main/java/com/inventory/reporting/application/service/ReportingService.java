@@ -196,7 +196,7 @@ public class ReportingService {
         
         // Get sales orders in the period
         List<SalesOrder> salesOrders = salesOrderRepository.findBySearchCriteria(
-                null, null, startDate.toLocalDate(), endDate.toLocalDate(), null, tenantId, Pageable.unpaged()).getContent();
+                null, null, startDate, endDate, null, tenantId, Pageable.unpaged()).getContent();
         
         // Calculate sales metrics
         BigDecimal totalSalesValue = salesOrders.stream()

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { Plus, Search, ShoppingCart, Package, Truck, CheckCircle, Clock, AlertTriangle, User } from 'lucide-react'
+import React, { useState } from 'react'
+import { Plus, Search, ShoppingCart, Package, Truck, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Progress } from '@/components/ui/progress'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { salesApi, SalesOrder, CreateSalesOrderRequest, UpdateSalesOrderRequest } from '@/services/salesApi'
+import { warehouseApi } from '@/services/warehouseApi'
+import { customerApi } from '@/services/customerApi'
+import { productApi } from '@/services/productApi'
 import { useToast } from '@/hooks/use-toast'
 import SalesOrderForm from './SalesOrderForm'
 import PickingWorkflow from './PickingWorkflow'
@@ -25,8 +28,8 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [customerFilter, setCustomerFilter] = useState('all')
+  const [statusFilter] = useState('all')
+  const [customerFilter] = useState('all')
   const [isFormOpen, setIsFormOpen] = useState(isNew)
   const [editingSO, setEditingSO] = useState<SalesOrder | null>(null)
   const [selectedSO, setSelectedSO] = useState<SalesOrder | null>(null)
@@ -54,6 +57,69 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
     },
     staleTime: 2 * 60 * 1000,
     gcTime: 5 * 60 * 1000,
+  })
+
+  // Fetch warehouses for dropdown
+  const {
+    data: warehouses = [],
+    isLoading: warehousesLoading,
+    error: warehousesError
+  } = useQuery({
+    queryKey: ['warehouses', 'active'],
+    queryFn: () => {
+      console.log('Fetching warehouses...')
+      return warehouseApi.getActiveWarehouses()
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+  })
+
+  // Debug warehouses
+  console.log('Warehouses Debug:', {
+    warehouses: warehouses.length,
+    warehousesLoading,
+    warehousesError,
+    warehousesData: warehouses
+  })
+
+  // Fetch customers for dropdown
+  const {
+    data: customers = [],
+    isLoading: customersLoading,
+    error: customersError
+  } = useQuery({
+    queryKey: ['customers', 'active'],
+    queryFn: () => {
+      console.log('Fetching customers...')
+      return customerApi.getActiveCustomers()
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+  })
+
+  // Fetch products for dropdown
+  const {
+    data: products = [],
+    isLoading: productsLoading,
+    error: productsError
+  } = useQuery({
+    queryKey: ['products', 'active'],
+    queryFn: () => {
+      console.log('Fetching products...')
+      return productApi.getActiveProducts()
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+  })
+
+  // Debug all data
+  console.log('All Data Debug:', {
+    customers: customers.length,
+    customersLoading,
+    customersError,
+    products: products.length,
+    productsLoading,
+    productsError
   })
 
   // Filter sales orders based on search and filters
@@ -116,7 +182,7 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
 
   const deleteSalesOrderMutation = useMutation({
     mutationFn: (id: string) => salesApi.deleteSalesOrder(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] })
       toast({ title: 'Success', description: 'Sales order deleted successfully' })
       if (selectedSO?.id === id) {
@@ -295,8 +361,6 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
     }
   }
 
-  const statuses = ['DRAFT', 'CONFIRMED', 'PROCESSING', 'PICKING', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED']
-  const customers = [...new Set(salesOrders.map(so => so.customerName))]
 
   const confirmedCount = salesOrders.filter(so => so.status === 'CONFIRMED').length
   const pickingCount = salesOrders.filter(so => so.status === 'PICKING').length
@@ -324,8 +388,8 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
 
   // Show error state
   if (error) {
-    const errorMessage = error?.response?.data?.message || error?.message || 'Failed to load sales orders'
-    const statusCode = error?.response?.status
+    const errorMessage = (error as any)?.response?.data?.message || (error as any)?.message || 'Failed to load sales orders'
+    const statusCode = (error as any)?.response?.status
     
     return (
       <div className="space-y-6">
@@ -670,6 +734,39 @@ const SalesOrderManagement: React.FC<SalesOrderManagementProps> = ({ isNew = fal
             </DialogTitle>
           </DialogHeader>
           <SalesOrderForm
+            salesOrder={editingSO ? {
+              orderNumber: editingSO.orderNumber,
+              customerId: editingSO.customerId,
+              customerName: editingSO.customerName,
+              orderDate: new Date(editingSO.orderDate),
+              requestedDeliveryDate: editingSO.requestedDeliveryDate ? new Date(editingSO.requestedDeliveryDate) : undefined,
+              warehouseId: editingSO.warehouseName, // This might need adjustment
+              warehouseName: editingSO.warehouseName,
+              currency: editingSO.currency,
+              status: editingSO.status as any,
+              priority: 'MEDIUM' as any,
+              orderLines: editingSO.items?.map(item => ({
+                productId: item.id,
+                productName: item.productName,
+                productCode: item.productCode,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                discountPercent: 0,
+                lineTotal: item.lineTotal
+              })) || [],
+              shippingAddress: editingSO.shippingAddress,
+              notes: editingSO.notes,
+              internalNotes: '',
+              subtotal: editingSO.totalAmount,
+              totalDiscount: 0,
+              taxAmount: 0,
+              shippingAmount: 0,
+              totalAmount: editingSO.totalAmount
+            } : undefined}
+            warehouses={warehouses}
+            customers={customers}
+            products={products}
+            isLoading={warehousesLoading || customersLoading || productsLoading}
             onSubmit={handleFormSubmit}
             onCancel={() => setIsFormOpen(false)}
           />

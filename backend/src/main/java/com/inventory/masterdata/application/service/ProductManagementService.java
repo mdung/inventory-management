@@ -91,6 +91,17 @@ public class ProductManagementService {
         return mapToProductResponse(product);
     }
 
+    @Transactional(readOnly = true)
+    @Cacheable(value = "product-cache", key = "#tenantId + ':active'", unless = "#result.isEmpty()")
+    public List<ProductResponse> getActiveProducts(String tenantId) {
+        log.debug("Getting active products for tenant: {}", tenantId);
+        
+        List<Product> products = productRepository.findByIsActiveTrueAndTenantId(tenantId);
+        return products.stream()
+                .map(this::mapToProductResponse)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     @CacheEvict(value = {"product-cache", "inventory-cache"}, allEntries = true)
     public ProductResponse createProduct(CreateProductRequest request, String tenantId) {

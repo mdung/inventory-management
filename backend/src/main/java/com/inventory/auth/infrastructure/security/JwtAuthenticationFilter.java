@@ -1,7 +1,6 @@
 package com.inventory.auth.infrastructure.security;
 
 import com.inventory.auth.application.service.JwtService;
-import com.inventory.auth.domain.entity.User;
 import com.inventory.auth.infrastructure.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -29,7 +28,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
+    protected boolean shouldNotFilter(@org.springframework.lang.NonNull HttpServletRequest request) {
         String uri = request.getRequestURI();
         // Skip JWT processing for auth endpoints to allow login/refresh without interference
         return uri.startsWith("/api/v1/auth") || uri.startsWith("/v1/auth");
@@ -37,9 +36,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
+            @org.springframework.lang.NonNull HttpServletRequest request,
+            @org.springframework.lang.NonNull HttpServletResponse response,
+            @org.springframework.lang.NonNull FilterChain filterChain
     ) throws ServletException, IOException {
         
         try {
@@ -94,12 +93,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                     
-                    // Update last login time
+                    // Update last login time (bypass optimistic locking on the entity)
                     try {
-                        User user = userRepository.findByTenantIdAndUsername(tenantId, username).orElse(null);
-                        if (user != null) {
-                            user.updateLastLogin();
-                            userRepository.save(user);
+                        int updated = userRepository.updateLastLogin(tenantId, username, java.time.LocalDateTime.now());
+                        if (updated == 0) {
+                            log.debug("No user updated for last login: {} in tenant {}", username, tenantId);
                         }
                     } catch (Exception e) {
                         log.warn("Failed to update last login time for user: {}", username, e);

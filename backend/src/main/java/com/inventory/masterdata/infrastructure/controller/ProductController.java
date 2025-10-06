@@ -170,4 +170,17 @@ public class ProductController {
         
         return ResponseEntity.ok(ApiResponse.success(products, "Low stock products retrieved successfully"));
     }
+
+    @GetMapping("/active")
+    @PreAuthorize("hasAuthority('PRODUCT_READ')")
+    public ResponseEntity<ApiResponse<List<ProductResponse>>> getActiveProducts(
+            HttpServletRequest request) {
+        
+        String tenantId = (String) request.getAttribute("tenantId");
+        log.debug("Getting active products for tenant: {}", tenantId);
+        
+        List<ProductResponse> products = productManagementService.getActiveProducts(tenantId);
+        
+        return ResponseEntity.ok(ApiResponse.success(products, "Active products retrieved successfully"));
+    }
 }

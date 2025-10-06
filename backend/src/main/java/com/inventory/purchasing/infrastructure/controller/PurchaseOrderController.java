@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/v1/purchase-orders")
+@RequestMapping("/api/v1/purchase-orders")
 @RequiredArgsConstructor
 @Slf4j
 public class PurchaseOrderController {
@@ -26,7 +26,7 @@ public class PurchaseOrderController {
     private final PurchaseOrderManagementService purchaseOrderManagementService;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<Page<PurchaseOrderResponse>>> searchPurchaseOrders(
             @ModelAttribute PurchaseOrderSearchRequest searchRequest,
             Pageable pageable,
@@ -41,7 +41,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/{purchaseOrderId}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> getPurchaseOrderById(
             @PathVariable UUID purchaseOrderId,
             HttpServletRequest request) {
@@ -55,7 +55,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/po-number/{poNumber}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> getPurchaseOrderByPoNumber(
             @PathVariable String poNumber,
             HttpServletRequest request) {
@@ -69,7 +69,7 @@ public class PurchaseOrderController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_CREATE')")
+    @PreAuthorize("hasAuthority('PURCHASING_CREATE')")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> createPurchaseOrder(
             @Valid @RequestBody CreatePurchaseOrderRequest request,
             HttpServletRequest httpRequest) {
@@ -84,7 +84,7 @@ public class PurchaseOrderController {
     }
 
     @PutMapping("/{purchaseOrderId}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_UPDATE')")
+    @PreAuthorize("hasAuthority('PURCHASING_UPDATE')")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> updatePurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @Valid @RequestBody UpdatePurchaseOrderRequest request,
@@ -99,7 +99,7 @@ public class PurchaseOrderController {
     }
 
     @DeleteMapping("/{purchaseOrderId}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_DELETE')")
+    @PreAuthorize("hasAuthority('PURCHASING_DELETE')")
     public ResponseEntity<ApiResponse<Void>> deletePurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             HttpServletRequest request) {
@@ -113,7 +113,7 @@ public class PurchaseOrderController {
     }
 
     @PatchMapping("/{purchaseOrderId}/status")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_UPDATE')")
+    @PreAuthorize("hasAuthority('PURCHASING_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> updatePurchaseOrderStatus(
             @PathVariable UUID purchaseOrderId,
             @RequestParam String status,
@@ -128,7 +128,7 @@ public class PurchaseOrderController {
     }
 
     @PostMapping("/{purchaseOrderId}/receive")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_UPDATE')")
+    @PreAuthorize("hasAuthority('PURCHASING_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> receivePurchaseOrder(
             @PathVariable UUID purchaseOrderId,
             @Valid @RequestBody ReceivePurchaseOrderRequest request,
@@ -143,7 +143,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/supplier/{supplierId}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<List<PurchaseOrderResponse>>> getPurchaseOrdersBySupplier(
             @PathVariable UUID supplierId,
             HttpServletRequest request) {
@@ -157,7 +157,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/status/{status}")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<List<PurchaseOrderResponse>>> getPurchaseOrdersByStatus(
             @PathVariable String status,
             HttpServletRequest request) {
@@ -171,7 +171,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("hasAuthority('PURCHASE_ORDER_READ')")
+    @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<PurchaseOrderSummaryResponse>> getPurchaseOrderSummary(
             HttpServletRequest request) {
         

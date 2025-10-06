@@ -37,8 +37,21 @@ const api = axios.create({
 // Request interceptor to add auth token and tenant ID
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('accessToken')
-    const tenantId = localStorage.getItem('tenantId')
+    // Prefer values from localStorage set by the real auth flow
+    let token = localStorage.getItem('accessToken')
+    let tenantId = localStorage.getItem('tenantId')
+
+    // Dev fallbacks: allow configuring via Vite env when running locally
+    // This helps when testing forms without going through login first
+    try {
+      const viteEnv: any = (import.meta as any)?.env || {}
+      if (!token && viteEnv?.VITE_ACCESS_TOKEN) {
+        token = viteEnv.VITE_ACCESS_TOKEN as string
+      }
+      if (!tenantId && viteEnv?.VITE_TENANT_ID) {
+        tenantId = viteEnv.VITE_TENANT_ID as string
+      }
+    } catch {}
     
     if (token) {
       config.headers.Authorization = `Bearer ${token}`

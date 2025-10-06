@@ -80,6 +80,9 @@ public class Customer extends BaseEntity implements TenantAware {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
+    @Column(name = "status", length = 50)
+    private String status;
+
     @Column(name = "customer_type", length = 50)
     private String customerType;
 
@@ -119,6 +122,9 @@ public class Customer extends BaseEntity implements TenantAware {
         super.onCreate();
         if (isActive == null) {
             isActive = true;
+        }
+        if (status == null) {
+            status = "ACTIVE";
         }
     }
 }
