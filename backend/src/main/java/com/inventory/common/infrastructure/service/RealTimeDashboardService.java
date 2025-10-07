@@ -3,6 +3,7 @@ package com.inventory.common.infrastructure.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import jakarta.annotation.PostConstruct;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -46,6 +47,15 @@ public class RealTimeDashboardService {
     
     // Real-time metrics
     private final Map<String, DashboardMetrics> tenantMetrics = new ConcurrentHashMap<>();
+
+    /**
+     * Initialize the service when the application starts.
+     */
+    @PostConstruct
+    public void init() {
+        log.info("Initializing RealTimeDashboardService...");
+        initializeRealTimeUpdates();
+    }
 
     /**
      * Dashboard metrics data structure.

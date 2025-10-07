@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
  * Provides endpoints for generating various reports and analytics.
  */
 @RestController
-@RequestMapping("/api/v1/reports")
+@RequestMapping("/v1/reports")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Reporting", description = "Reporting and analytics endpoints")
@@ -177,6 +177,46 @@ public class ReportingController {
         
         CustomReport report = reportingService.generateCustomReport(request, tenantId);
         return ResponseEntity.ok(ApiResponse.success(report, "Custom report generated successfully"));
+    }
+
+    /**
+     * Generate inventory trends report for a specific period.
+     */
+    @GetMapping("/inventory/trends")
+    @PreAuthorize("hasAnyAuthority('REPORTING_READ','REPORT_READ')")
+    @Operation(summary = "Generate inventory trends report", description = "Generates trends analysis for inventory over a specified period")
+    public ResponseEntity<ApiResponse<InventoryTrendsResponse>> generateInventoryTrends(
+            @Parameter(description = "Start date for the trends period")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+            
+            @Parameter(description = "End date for the trends period")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            
+            @Parameter(description = "Period grouping (DAILY, WEEKLY, MONTHLY)")
+            @RequestParam(defaultValue = "DAILY") String period,
+            
+            @Parameter(description = "Optional warehouse ID to filter by")
+            @RequestParam(required = false) String warehouseId,
+            
+            @Parameter(description = "Optional category ID to filter by")
+            @RequestParam(required = false) String categoryId,
+            
+            HttpServletRequest request) {
+        
+        String tenantId = request.getHeader("X-Tenant-ID");
+        log.info("Generating inventory trends report for tenant: {} from {} to {} with period: {}", 
+                tenantId, startDate, endDate, period);
+        
+        InventoryTrendsRequest trendsRequest = InventoryTrendsRequest.builder()
+                .startDate(startDate)
+                .endDate(endDate)
+                .period(period)
+                .warehouseId(warehouseId)
+                .categoryId(categoryId)
+                .build();
+        
+        InventoryTrendsResponse trends = reportingService.generateInventoryTrends(trendsRequest, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(trends, "Inventory trends report generated successfully"));
     }
 
     /**
