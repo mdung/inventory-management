@@ -6,9 +6,7 @@ const DYNAMIC_CACHE = 'dynamic-v1.0.0'
 const STATIC_FILES = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/favicon.ico',
-  '/vite.svg'
+  '/manifest.json'
 ]
 
 // API endpoints to cache
@@ -32,6 +30,11 @@ self.addEventListener('install', (event) => {
       })
       .then(() => {
         console.log('Static files cached successfully')
+        return self.skipWaiting()
+      })
+      .catch((error) => {
+        console.error('Failed to cache static files:', error)
+        // Continue even if caching fails
         return self.skipWaiting()
       })
   )

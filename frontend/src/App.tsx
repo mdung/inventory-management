@@ -14,6 +14,7 @@ import SalesPage from './pages/sales/SalesPage'
 import CountingPage from './pages/counting/CountingPage'
 import ReportsPage from './pages/reports/ReportsPage'
 import AdminPage from './pages/admin/AdminPage'
+import ProfilePage from './pages/profile/ProfilePage'
 import NotFoundPage from './pages/NotFoundPage'
 
 // Protected Route component
@@ -69,6 +70,7 @@ function App() {
         <Route path="counting" element={<CountingPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="admin" element={<AdminPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
       
       {/* 404 route */}

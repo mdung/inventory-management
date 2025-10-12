@@ -31,17 +31,20 @@ SET name        = EXCLUDED.name,
 
 -- Add admin user for tenant1
 INSERT INTO public.users
-  (id, tenant_id, email, password_hash, first_name, last_name, display_name,
+  (id, tenant_id, username, email, password_hash, first_name, last_name, display_name,
    phone, locale, timezone, status, email_verified, created_at, updated_at, version)
 SELECT
   '550e8400-e29b-41d4-a716-446655440011'::uuid,
   (SELECT id FROM public.tenants WHERE code='tenant1') AS tenant_id,
   'admin',
+  'admin@tenant1.com',
   '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', -- admin123 (bcrypt)
   'Admin','User','Admin User',
   '+1-555-0001','en','UTC','ACTIVE', TRUE, NOW(), NOW(), 1
 ON CONFLICT (id) DO UPDATE
-SET password_hash = EXCLUDED.password_hash,
+SET username = EXCLUDED.username,
+    email = EXCLUDED.email,
+    password_hash = EXCLUDED.password_hash,
     first_name    = EXCLUDED.first_name,
     last_name     = EXCLUDED.last_name,
     display_name  = EXCLUDED.display_name,
