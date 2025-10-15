@@ -27,14 +27,11 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
 
     @Query("""
   SELECT so FROM SalesOrder so
-  WHERE COALESCE(:customerId, so.customer.id) = so.customer.id
-    AND (:status IS NULL OR so.status = :status)
+  WHERE so.customer.id = COALESCE(:customerId, so.customer.id)
+    AND so.status = COALESCE(:status, so.status)
     AND so.orderDate >= COALESCE(:dateFrom, so.orderDate)
     AND so.orderDate <= COALESCE(:dateTo,   so.orderDate)
-    AND (
-         :soNumberLike IS NULL
-         OR LOWER(so.soNumber) LIKE LOWER(CAST(:soNumberLike AS string))
-    )
+    AND LOWER(so.soNumber) LIKE LOWER(COALESCE(:soNumberLike, so.soNumber))
     AND so.tenantId = :tenantId
 """)
     Page<SalesOrder> findBySearchCriteria(

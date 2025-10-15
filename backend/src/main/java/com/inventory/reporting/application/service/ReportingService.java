@@ -264,8 +264,8 @@ public class ReportingService {
                 tenantId, startDate, endDate);
         
         // Get purchase orders in the period
-        List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findBySearchCriteria(
-                null, null, startDate.toLocalDate(), endDate.toLocalDate(), null, tenantId, Pageable.unpaged()).getContent();
+        List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findByCriteriaNoStatus(
+                null, startDate, endDate, null, tenantId, Pageable.unpaged()).getContent();
         
         // Calculate purchasing metrics
         BigDecimal totalPurchaseValue = purchaseOrders.stream()
@@ -275,7 +275,7 @@ public class ReportingService {
         
         long totalOrders = purchaseOrders.size();
         long receivedOrders = purchaseOrders.stream()
-                .filter(order -> "RECEIVED".equals(order.getStatus()))
+                .filter(order -> PurchaseOrder.PurchaseOrderStatus.FULLY_RECEIVED.equals(order.getStatus()))
                 .count();
         
         // Calculate average order value

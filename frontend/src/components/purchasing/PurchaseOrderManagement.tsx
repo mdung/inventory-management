@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Search, FileText, CheckCircle, Clock, AlertTriangle, Truck, Download } from 'lucide-react'
+import { Plus, Search, FileText, CheckCircle, Clock, AlertTriangle, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -374,24 +374,24 @@ const PurchaseOrderManagement: React.FC<PurchaseOrderManagementProps> = ({ isNew
                 />
               </div>
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter || undefined} onValueChange={(value) => setStatusFilter(value === "__CLEAR__" ? "" : value)}>
               <SelectTrigger className="w-48">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
-                {statuses.map((status: string) => (
+                <SelectItem value="__CLEAR__">All Statuses</SelectItem>
+                {statuses.filter(Boolean).map((status: string) => (
                   <SelectItem key={status} value={status}>{status.replace('_', ' ')}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Select value={supplierFilter} onValueChange={setSupplierFilter}>
+            <Select value={supplierFilter || undefined} onValueChange={(value) => setSupplierFilter(value === "__CLEAR__" ? "" : value)}>
               <SelectTrigger className="w-48">
                 <SelectValue placeholder="All Suppliers" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Suppliers</SelectItem>
-                {suppliers.map((supplier: string) => (
+                <SelectItem value="__CLEAR__">All Suppliers</SelectItem>
+                {suppliers.filter(Boolean).map((supplier: string) => (
                   <SelectItem key={supplier} value={supplier}>{supplier}</SelectItem>
                 ))}
               </SelectContent>

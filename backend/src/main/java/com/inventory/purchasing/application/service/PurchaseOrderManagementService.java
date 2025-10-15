@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -45,16 +46,21 @@ public class PurchaseOrderManagementService {
     public Page<PurchaseOrderResponse> searchPurchaseOrders(PurchaseOrderSearchRequest searchRequest, Pageable pageable, String tenantId) {
         log.debug("Searching purchase orders with criteria: {} for tenant: {}", searchRequest, tenantId);
         
-        // The repository expects LocalDate parameters
-        Page<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findBySearchCriteria(
-                searchRequest.getSupplierId(),
-                searchRequest.getStatus(),
-                searchRequest.getDateFrom(),
-                searchRequest.getDateTo(),
-                likeOrNull(searchRequest.getPoNumber()),
-                tenantId,
-                pageable
-        );
+        // Normalize inputs
+        var supplierId = searchRequest.getSupplierId();
+        var statusEnum = toEnumOrNull(searchRequest.getStatus());
+        var dateFromLdt = startOfDayOrNull(searchRequest.getDateFrom());
+        var dateToLdt = endOfDayOrNull(searchRequest.getDateTo());
+        var poLike = likeOrNull(searchRequest.getSearch() != null ? searchRequest.getSearch() : searchRequest.getPoNumber());
+        
+        Page<PurchaseOrder> purchaseOrders;
+        if (statusEnum == null) {
+            purchaseOrders = purchaseOrderRepository.findByCriteriaNoStatus(
+                    supplierId, dateFromLdt, dateToLdt, poLike, tenantId, pageable);
+        } else {
+            purchaseOrders = purchaseOrderRepository.findByCriteriaWithStatus(
+                    supplierId, statusEnum, dateFromLdt, dateToLdt, poLike, tenantId, pageable);
+        }
         
         return purchaseOrders.map(this::mapToPurchaseOrderResponse);
     }
@@ -199,7 +205,7 @@ public class PurchaseOrderManagementService {
     }
 
     @Transactional
-    public void updatePurchaseOrderStatus(UUID purchaseOrderId, String status, String tenantId) {
+    public void updatePurchaseOrderStatus(UUID purchaseOrderId, PurchaseOrder.PurchaseOrderStatus status, String tenantId) {
         log.info("Updating purchase order status to: {} for purchase order ID: {} and tenant: {}", status, purchaseOrderId, tenantId);
         
         PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdAndTenantId(purchaseOrderId, tenantId)
@@ -210,7 +216,7 @@ public class PurchaseOrderManagementService {
             throw new BusinessException("Invalid status transition from " + purchaseOrder.getStatus() + " to " + status);
         }
         
-        purchaseOrder.setStatus(toStatus(status));
+        purchaseOrder.setStatus(status);
         purchaseOrderRepository.save(purchaseOrder);
         log.info("Purchase order status updated successfully to: {}", status);
     }
@@ -272,7 +278,7 @@ public class PurchaseOrderManagementService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchaseOrderResponse> getPurchaseOrdersByStatus(String status, String tenantId) {
+    public List<PurchaseOrderResponse> getPurchaseOrdersByStatus(PurchaseOrder.PurchaseOrderStatus status, String tenantId) {
         log.debug("Getting purchase orders with status: {} for tenant: {}", status, tenantId);
         
         List<PurchaseOrder> purchaseOrders = purchaseOrderRepository.findByStatusAndTenantId(status, tenantId);
@@ -285,18 +291,19 @@ public class PurchaseOrderManagementService {
     public PurchaseOrderSummaryResponse getPurchaseOrderSummary(String tenantId) {
         log.debug("Getting purchase order summary for tenant: {}", tenantId);
         
-        List<PurchaseOrder> allOrders = purchaseOrderRepository.findBySearchCriteria(
-                null, null, null, null, null, tenantId, Pageable.unpaged()).getContent();
+        // Use the no-status method since we want all orders for summary
+        List<PurchaseOrder> allOrders = purchaseOrderRepository.findByCriteriaNoStatus(
+                null, null, null, null, tenantId, Pageable.unpaged()).getContent();
         
         long totalPurchaseOrders = allOrders.size();
         long pendingApprovalCount = allOrders.stream()
-                .filter(po -> "PENDING_APPROVAL".equals(po.getStatus()))
+                .filter(po -> PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(po.getStatus()))
                 .count();
         long orderedCount = allOrders.stream()
-                .filter(po -> "ORDERED".equals(po.getStatus()))
+                .filter(po -> PurchaseOrder.PurchaseOrderStatus.ORDERED.equals(po.getStatus()))
                 .count();
         long receivedCount = allOrders.stream()
-                .filter(po -> "FULLY_RECEIVED".equals(po.getStatus()))
+                .filter(po -> PurchaseOrder.PurchaseOrderStatus.FULLY_RECEIVED.equals(po.getStatus()))
                 .count();
         
         BigDecimal totalValue = allOrders.stream()
@@ -354,16 +361,16 @@ public class PurchaseOrderManagementService {
         return PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(purchaseOrder.getStatus());
     }
 
-    private boolean isValidStatusTransition(PurchaseOrder.PurchaseOrderStatus currentStatus, String newStatus) {
+    private boolean isValidStatusTransition(PurchaseOrder.PurchaseOrderStatus currentStatus, PurchaseOrder.PurchaseOrderStatus newStatus) {
         // Define valid status transitions
         if (PurchaseOrder.PurchaseOrderStatus.DRAFT.equals(currentStatus)) {
-            return "APPROVED".equals(newStatus) || "CANCELLED".equals(newStatus);
+            return PurchaseOrder.PurchaseOrderStatus.APPROVED.equals(newStatus) || PurchaseOrder.PurchaseOrderStatus.CANCELLED.equals(newStatus);
         } else if (PurchaseOrder.PurchaseOrderStatus.APPROVED.equals(currentStatus)) {
-            return "ORDERED".equals(newStatus) || "CANCELLED".equals(newStatus);
+            return PurchaseOrder.PurchaseOrderStatus.ORDERED.equals(newStatus) || PurchaseOrder.PurchaseOrderStatus.CANCELLED.equals(newStatus);
         } else if (PurchaseOrder.PurchaseOrderStatus.ORDERED.equals(currentStatus)) {
-            return "PARTIALLY_RECEIVED".equals(newStatus) || "FULLY_RECEIVED".equals(newStatus) || "CANCELLED".equals(newStatus);
+            return PurchaseOrder.PurchaseOrderStatus.PARTIALLY_RECEIVED.equals(newStatus) || PurchaseOrder.PurchaseOrderStatus.FULLY_RECEIVED.equals(newStatus) || PurchaseOrder.PurchaseOrderStatus.CANCELLED.equals(newStatus);
         } else if (PurchaseOrder.PurchaseOrderStatus.PARTIALLY_RECEIVED.equals(currentStatus)) {
-            return "FULLY_RECEIVED".equals(newStatus);
+            return PurchaseOrder.PurchaseOrderStatus.FULLY_RECEIVED.equals(newStatus);
         }
         return false;
     }
@@ -412,7 +419,7 @@ public class PurchaseOrderManagementService {
                     purchaseOrder.getOrderDate().toLocalDate() : null)
                 .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate() != null ? 
                     purchaseOrder.getExpectedDeliveryDate().toLocalDate() : null)
-                .status(fromStatus(purchaseOrder.getStatus()))
+                .status(purchaseOrder.getStatus().name())
                 .totalAmount(purchaseOrder.getTotalAmount())
                 .totalQuantity(purchaseOrder.getTotalQuantity())
                 .notes(purchaseOrder.getNotes())
@@ -436,15 +443,6 @@ public class PurchaseOrderManagementService {
                 .build();
     }
 
-    // FIX 3: Helper methods for String <-> Enum conversion
-    private PurchaseOrder.PurchaseOrderStatus toStatus(String statusStr) {
-        if (statusStr == null || statusStr.isBlank()) return null;
-        return PurchaseOrder.PurchaseOrderStatus.valueOf(statusStr.trim().toUpperCase());
-    }
-
-    private String fromStatus(PurchaseOrder.PurchaseOrderStatus status) {
-        return status != null ? status.name() : null;
-    }
 
     // FIX 5: Map MovementType enum
     private com.inventory.inventory.domain.entity.StockMovement.MovementType mapMovementType(MovementType movementType) {
@@ -460,5 +458,26 @@ public class PurchaseOrderManagementService {
             return null;
         }
         return "%" + s.trim().toLowerCase() + "%";
+    }
+
+    // Normalization helper methods
+    private PurchaseOrder.PurchaseOrderStatus toEnumOrNull(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        if (t.isEmpty()) return null;
+        try {
+            return PurchaseOrder.PurchaseOrderStatus.valueOf(t.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid purchase order status: {}", s);
+            return null;
+        }
+    }
+
+    private LocalDateTime startOfDayOrNull(LocalDate d) {
+        return d == null ? null : d.atStartOfDay();
+    }
+
+    private LocalDateTime endOfDayOrNull(LocalDate d) {
+        return d == null ? null : d.atTime(LocalTime.of(23, 59, 59));
     }
 }

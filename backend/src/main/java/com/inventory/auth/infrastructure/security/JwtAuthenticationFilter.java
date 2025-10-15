@@ -86,7 +86,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 
                 if (jwtService.validateToken(jwt)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            userDetails,
+                            tenantId + ":" + username,  // Use tenantId:username as principal
                             null,
                             userDetails.getAuthorities()
                     );

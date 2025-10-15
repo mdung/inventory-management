@@ -120,12 +120,12 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
      * Find movements by multiple criteria with pagination.
      */
     @Query("SELECT sm FROM StockMovement sm " +
-           "WHERE (:productId IS NULL OR sm.product.id = :productId) " +
-           "AND (:warehouseId IS NULL OR sm.warehouse.id = :warehouseId) " +
-           "AND (:locationId IS NULL OR sm.toLocation.id = :locationId) " +
-           "AND (:movementType IS NULL OR sm.movementType = :movementType) " +
-           "AND (:startDate IS NULL OR sm.movementDate >= :startDate) " +
-           "AND (:endDate IS NULL OR sm.movementDate <= :endDate) " +
+           "WHERE sm.product.id = COALESCE(:productId, sm.product.id) " +
+           "AND sm.warehouse.id = COALESCE(:warehouseId, sm.warehouse.id) " +
+           "AND sm.toLocation.id = COALESCE(:locationId, sm.toLocation.id) " +
+           "AND sm.movementType = COALESCE(:movementType, sm.movementType) " +
+           "AND sm.movementDate >= COALESCE(:startDate, sm.movementDate) " +
+           "AND sm.movementDate <= COALESCE(:endDate, sm.movementDate) " +
            "AND sm.tenantId = :tenantId " +
            "ORDER BY sm.movementDate DESC")
     Page<StockMovement> findMovementsByCriteria(

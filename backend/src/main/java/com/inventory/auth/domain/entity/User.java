@@ -179,4 +179,10 @@ public class User extends BaseEntity implements UserDetails, TenantAware {
         this.passwordChangedAt = LocalDateTime.now();
         this.mustChangePassword = false;
     }
+
+    // TenantAware implementation
+    @Override
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
 }

@@ -112,24 +112,33 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      className
-    )}
-    {...props}
-  >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4" />
-      </SelectPrimitive.ItemIndicator>
-    </span>
+>(({ className, children, value, ...props }, ref) => {
+  // Prevent rendering items with empty or falsy values
+  if (!value || value === '') {
+    console.warn('SelectItem: Skipping item with empty value. Use a sentinel value like "__CLEAR__" instead of empty string.')
+    return null
+  }
 
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-  </SelectPrimitive.Item>
-))
+  return (
+    <SelectPrimitive.Item
+      ref={ref}
+      className={cn(
+        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        className
+      )}
+      value={value}
+      {...props}
+    >
+      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <SelectPrimitive.ItemIndicator>
+          <Check className="h-4 w-4" />
+        </SelectPrimitive.ItemIndicator>
+      </span>
+
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    </SelectPrimitive.Item>
+  )
+})
 SelectItem.displayName = SelectPrimitive.Item.displayName
 
 const SelectSeparator = React.forwardRef<
@@ -144,6 +153,42 @@ const SelectSeparator = React.forwardRef<
 ))
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName
 
+// Helper component for safe Select with clear functionality
+const SafeSelect = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root> & {
+    clearable?: boolean
+    clearText?: string
+  }
+>(({ clearable = true, clearText = "Clear", children, ...props }, ref) => {
+  return (
+    <SelectPrimitive.Root {...props}>
+      {children}
+      {clearable && (
+        <SelectContent>
+          <SelectItem value="__CLEAR__">{clearText}</SelectItem>
+        </SelectContent>
+      )}
+    </SelectPrimitive.Root>
+  )
+})
+SafeSelect.displayName = "SafeSelect"
+
+// Helper hook for handling clear functionality
+export const useSelectWithClear = (initialValue?: string) => {
+  const [value, setValue] = React.useState<string | undefined>(initialValue)
+  
+  const handleValueChange = React.useCallback((newValue: string) => {
+    if (newValue === "__CLEAR__") {
+      setValue(undefined)
+    } else {
+      setValue(newValue)
+    }
+  }, [])
+  
+  return [value, handleValueChange] as const
+}
+
 export {
   Select,
   SelectGroup,
@@ -155,4 +200,5 @@ export {
   SelectSeparator,
   SelectScrollUpButton,
   SelectScrollDownButton,
+  SafeSelect,
 }

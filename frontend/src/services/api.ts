@@ -58,7 +58,7 @@ api.interceptors.request.use(
     }
     
     if (tenantId) {
-      config.headers['X-Tenant-ID'] = tenantId
+      (config.headers as any)['X-Tenant-Id'] = tenantId
     }
     
     return config

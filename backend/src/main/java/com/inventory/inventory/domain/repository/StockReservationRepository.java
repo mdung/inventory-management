@@ -106,13 +106,13 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
      * Find reservations by multiple criteria with pagination.
      */
     @Query("SELECT sr FROM StockReservation sr " +
-           "WHERE (:productId IS NULL OR sr.product.id = :productId) " +
-           "AND (:warehouseId IS NULL OR sr.warehouse.id = :warehouseId) " +
-           "AND (:locationId IS NULL OR sr.location.id = :locationId) " +
-           "AND (:status IS NULL OR sr.status = :status) " +
-           "AND (:referenceType IS NULL OR sr.referenceType = :referenceType) " +
-           "AND (:startDate IS NULL OR sr.reservedAt >= :startDate) " +
-           "AND (:endDate IS NULL OR sr.reservedAt <= :endDate) " +
+           "WHERE sr.product.id = COALESCE(:productId, sr.product.id) " +
+           "AND sr.warehouse.id = COALESCE(:warehouseId, sr.warehouse.id) " +
+           "AND sr.location.id = COALESCE(:locationId, sr.location.id) " +
+           "AND sr.status = COALESCE(:status, sr.status) " +
+           "AND sr.referenceType = COALESCE(:referenceType, sr.referenceType) " +
+           "AND sr.reservedAt >= COALESCE(:startDate, sr.reservedAt) " +
+           "AND sr.reservedAt <= COALESCE(:endDate, sr.reservedAt) " +
            "AND sr.tenantId = :tenantId " +
            "ORDER BY sr.reservedAt DESC")
     Page<StockReservation> findReservationsByCriteria(

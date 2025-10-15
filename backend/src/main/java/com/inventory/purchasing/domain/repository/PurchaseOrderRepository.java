@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,22 +25,41 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
 
     List<PurchaseOrder> findBySupplierIdAndTenantId(UUID supplierId, String tenantId);
 
-    List<PurchaseOrder> findByStatusAndTenantId(String status, String tenantId);
+    List<PurchaseOrder> findByStatusAndTenantId(PurchaseOrder.PurchaseOrderStatus status, String tenantId);
 
-    @Query("SELECT po FROM PurchaseOrder po WHERE " +
-           "(:supplierId IS NULL OR po.supplier.id = :supplierId) AND " +
-           "(:status IS NULL OR po.status = :status) AND " +
-           "(:dateFrom IS NULL OR po.orderDate >= :dateFrom) AND " +
-           "(:dateTo IS NULL OR po.orderDate <= :dateTo) AND " +
-           "(:poNumberLike IS NULL OR po.poNumber LIKE :poNumberLike) AND " +
-           "po.tenantId = :tenantId")
-    Page<PurchaseOrder> findBySearchCriteria(
+    // ---------- NO STATUS FILTER ----------
+    @Query("""
+       SELECT po FROM PurchaseOrder po
+       WHERE po.supplier.id = COALESCE(:supplierId, po.supplier.id)
+         AND po.orderDate   >= COALESCE(:dateFrom, po.orderDate)
+         AND po.orderDate   <= COALESCE(:dateTo,   po.orderDate)
+         AND po.poNumber     LIKE COALESCE(:poNumberLike, po.poNumber)
+         AND po.tenantId     = :tenantId
+       """)
+    Page<PurchaseOrder> findByCriteriaNoStatus(
             @Param("supplierId") UUID supplierId,
-            @Param("status") String status,
-            @Param("dateFrom") LocalDate dateFrom,
-            @Param("dateTo") LocalDate dateTo,
+            @Param("dateFrom")   LocalDateTime dateFrom,
+            @Param("dateTo")     LocalDateTime dateTo,
             @Param("poNumberLike") String poNumberLike,
-            @Param("tenantId") String tenantId,
-            Pageable pageable
-    );
+            @Param("tenantId")   String tenantId,
+            Pageable pageable);
+
+    // ---------- WITH STATUS FILTER ----------
+    @Query("""
+       SELECT po FROM PurchaseOrder po
+       WHERE po.supplier.id = COALESCE(:supplierId, po.supplier.id)
+         AND po.status       = :status
+         AND po.orderDate   >= COALESCE(:dateFrom, po.orderDate)
+         AND po.orderDate   <= COALESCE(:dateTo,   po.orderDate)
+         AND po.poNumber     LIKE COALESCE(:poNumberLike, po.poNumber)
+         AND po.tenantId     = :tenantId
+       """)
+    Page<PurchaseOrder> findByCriteriaWithStatus(
+            @Param("supplierId") UUID supplierId,
+            @Param("status")     PurchaseOrder.PurchaseOrderStatus status,
+            @Param("dateFrom")   LocalDateTime dateFrom,
+            @Param("dateTo")     LocalDateTime dateTo,
+            @Param("poNumberLike") String poNumberLike,
+            @Param("tenantId")   String tenantId,
+            Pageable pageable);
 }

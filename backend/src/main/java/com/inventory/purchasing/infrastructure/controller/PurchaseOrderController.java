@@ -2,6 +2,7 @@ package com.inventory.purchasing.infrastructure.controller;
 
 import com.inventory.purchasing.application.dto.*;
 import com.inventory.purchasing.application.service.PurchaseOrderManagementService;
+import com.inventory.purchasing.domain.entity.PurchaseOrder;
 import com.inventory.common.infrastructure.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -116,7 +117,7 @@ public class PurchaseOrderController {
     @PreAuthorize("hasAuthority('PURCHASING_UPDATE')")
     public ResponseEntity<ApiResponse<Void>> updatePurchaseOrderStatus(
             @PathVariable UUID purchaseOrderId,
-            @RequestParam String status,
+            @RequestParam PurchaseOrder.PurchaseOrderStatus status,
             HttpServletRequest request) {
         
         String tenantId = (String) request.getAttribute("tenantId");
@@ -159,7 +160,7 @@ public class PurchaseOrderController {
     @GetMapping("/status/{status}")
     @PreAuthorize("hasAuthority('PURCHASING_READ')")
     public ResponseEntity<ApiResponse<List<PurchaseOrderResponse>>> getPurchaseOrdersByStatus(
-            @PathVariable String status,
+            @PathVariable PurchaseOrder.PurchaseOrderStatus status,
             HttpServletRequest request) {
         
         String tenantId = (String) request.getAttribute("tenantId");
