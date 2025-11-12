@@ -402,31 +402,50 @@ public class PurchaseOrderManagementService {
         }
     }
 
-    private PurchaseOrderResponse mapToPurchaseOrderResponse(PurchaseOrder purchaseOrder) {
+    PurchaseOrderResponse mapToPurchaseOrderResponse(PurchaseOrder purchaseOrder) {
         List<PurchaseOrderLineResponse> lines = purchaseOrderLineRepository.findByPurchaseOrderId(purchaseOrder.getId())
                 .stream()
                 .map(this::mapToPurchaseOrderLineResponse)
                 .collect(Collectors.toList());
         
-        return PurchaseOrderResponse.builder()
+        PurchaseOrderResponse.PurchaseOrderResponseBuilder b = PurchaseOrderResponse.builder()
                 .id(purchaseOrder.getId())
                 .poNumber(purchaseOrder.getPoNumber())
-                .supplierId(purchaseOrder.getSupplier().getId())
-                .supplierName(purchaseOrder.getSupplier().getName())
-                .warehouseId(purchaseOrder.getDeliveryWarehouse().getId())
-                .warehouseName(purchaseOrder.getDeliveryWarehouse().getName())
                 .orderDate(purchaseOrder.getOrderDate() != null ? 
                     purchaseOrder.getOrderDate().toLocalDate() : null)
                 .expectedDeliveryDate(purchaseOrder.getExpectedDeliveryDate() != null ? 
                     purchaseOrder.getExpectedDeliveryDate().toLocalDate() : null)
-                .status(purchaseOrder.getStatus().name())
+                .status(purchaseOrder.getStatus() != null ? purchaseOrder.getStatus().name() : null)
                 .totalAmount(purchaseOrder.getTotalAmount())
                 .totalQuantity(purchaseOrder.getTotalQuantity())
                 .notes(purchaseOrder.getNotes())
                 .lines(lines)
                 .createdAt(purchaseOrder.getCreatedAt())
-                .updatedAt(purchaseOrder.getUpdatedAt())
-                .build();
+                .updatedAt(purchaseOrder.getUpdatedAt());
+
+        // --- Null-safe supplier mapping ---
+        UUID supplierId = purchaseOrder.getSupplier() != null ? purchaseOrder.getSupplier().getId() : null;
+        String supplierName = purchaseOrder.getSupplier() != null ? purchaseOrder.getSupplier().getName() : null;
+        b.supplierId(supplierId);
+        b.supplierName(supplierName);
+
+        // --- Null-safe warehouse mapping ---
+        UUID warehouseId = purchaseOrder.getDeliveryWarehouseId();
+        String warehouseName = null;
+
+        if (purchaseOrder.getDeliveryWarehouse() != null) {
+            if (warehouseId == null) {
+                warehouseId = purchaseOrder.getDeliveryWarehouse().getId();
+            }
+            try {
+                warehouseName = purchaseOrder.getDeliveryWarehouse().getName();
+            } catch (Exception ignored) { /* remain null-safe */ }
+        }
+
+        b.warehouseId(warehouseId);
+        b.warehouseName(warehouseName);
+
+        return b.build();
     }
 
     private PurchaseOrderLineResponse mapToPurchaseOrderLineResponse(PurchaseOrderLine line) {

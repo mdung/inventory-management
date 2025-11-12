@@ -62,4 +62,41 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
             @Param("poNumberLike") String poNumberLike,
             @Param("tenantId")   String tenantId,
             Pageable pageable);
+
+    // ---------- FETCH-JOIN METHODS FOR WAREHOUSE DATA ----------
+    @Query("""
+       SELECT po FROM PurchaseOrder po
+       LEFT JOIN FETCH po.deliveryWarehouse w
+       WHERE po.supplier.id = COALESCE(:supplierId, po.supplier.id)
+         AND po.orderDate   >= COALESCE(:dateFrom, po.orderDate)
+         AND po.orderDate   <= COALESCE(:dateTo,   po.orderDate)
+         AND po.poNumber     LIKE COALESCE(:poNumberLike, po.poNumber)
+         AND po.tenantId     = :tenantId
+       """)
+    Page<PurchaseOrder> findBySearchCriteriaWithWarehouse(
+            @Param("supplierId") UUID supplierId,
+            @Param("dateFrom")   LocalDateTime dateFrom,
+            @Param("dateTo")     LocalDateTime dateTo,
+            @Param("poNumberLike") String poNumberLike,
+            @Param("tenantId")   String tenantId,
+            Pageable pageable);
+
+    @Query("""
+       SELECT po FROM PurchaseOrder po
+       LEFT JOIN FETCH po.deliveryWarehouse w
+       WHERE po.supplier.id = COALESCE(:supplierId, po.supplier.id)
+         AND po.status       = :status
+         AND po.orderDate   >= COALESCE(:dateFrom, po.orderDate)
+         AND po.orderDate   <= COALESCE(:dateTo,   po.orderDate)
+         AND po.poNumber     LIKE COALESCE(:poNumberLike, po.poNumber)
+         AND po.tenantId     = :tenantId
+       """)
+    Page<PurchaseOrder> findBySearchCriteriaWithWarehouseAndStatus(
+            @Param("supplierId") UUID supplierId,
+            @Param("status")     PurchaseOrder.PurchaseOrderStatus status,
+            @Param("dateFrom")   LocalDateTime dateFrom,
+            @Param("dateTo")     LocalDateTime dateTo,
+            @Param("poNumberLike") String poNumberLike,
+            @Param("tenantId")   String tenantId,
+            Pageable pageable);
 }
